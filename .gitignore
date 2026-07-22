@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Datasets e modelos (geralmente grandes demais para o git)
+data/
+models/
+*.h5
+*.pt
+*.pth
+*.onnx
+*.weights
+
+# Imagens/vídeos de teste
+*.mp4
+*.avi
+
+# IDEs
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
