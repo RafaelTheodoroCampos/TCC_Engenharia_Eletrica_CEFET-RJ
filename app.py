@@ -1,4 +1,4 @@
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, render_template
 
 
 from servo_controller import (
@@ -23,6 +23,12 @@ def _extrair_valor(chave):
         return float(dados[chave]), None
     except (TypeError, ValueError):
         return None, (jsonify({"ok": False, "erro": f"campo '{chave}' deve ser numérico"}), 400)
+
+
+@app.get("/")
+def index():
+
+    return render_template("index.html")
 
 
 @app.post("/base")

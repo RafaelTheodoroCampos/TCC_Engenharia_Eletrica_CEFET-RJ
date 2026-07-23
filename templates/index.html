@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle PTZ</title>
+<style>
+  body {
+    font-family: system-ui, sans-serif;
+    background: #111;
+    color: #eee;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px;
+  }
+  h1 { margin-bottom: 4px; }
+  .status { margin-bottom: 20px; font-size: 1.1em; }
+  .controles { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .dpad {
+    display: grid;
+    grid-template-columns: 72px 72px 72px;
+    grid-template-rows: 72px 72px 72px;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .dpad button {
+    font-size: 28px;
+    border: none;
+    border-radius: 8px;
+    background: #2a2a2a;
+    color: #fff;
+    cursor: pointer;
+    user-select: none;
+  }
+  .dpad button:active { background: #444; }
+  .up { grid-column: 2; grid-row: 1; }
+  .left { grid-column: 1; grid-row: 2; }
+  .center {
+    grid-column: 2; grid-row: 2;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; background: #000; border-radius: 8px;
+  }
+  .right { grid-column: 3; grid-row: 2; }
+  .down { grid-column: 2; grid-row: 3; }
+  .log {
+    margin-top: 24px;
+    width: 480px;
+    max-width: 90vw;
+    height: 240px;
+    overflow-y: auto;
+    background: #000;
+    border: 1px solid #333;
+    border-radius: 6px;
+    padding: 8px;
+    font-family: monospace;
+    font-size: 13px;
+  }
+  .log div { margin-bottom: 2px; }
+  .log .cmd { color: #6cf; }
+  .log .ok { color: #6f6; }
+  .log .err { color: #f66; }
+  label { font-size: 13px; }
+  input { width: 50px; }
+</style>
+</head>
+<body>
+
+<h1>Controle PTZ</h1>
+<div class="status">Base: <span id="base-atual">--</span>&deg;  |  Topo: <span id="topo-atual">--</span>&deg;</div>
+
+<div class="controles">
+  <label>Passo: <input id="step" type="number" value="5" min="1" max="45"></label>&deg;
+</div>
+
+<div class="dpad">
+  <button class="up">&#8593;</button>
+  <button class="left">&#8592;</button>
+  <div class="center">PTZ</div>
+  <button class="right">&#8594;</button>
+  <button class="down">&#8595;</button>
+</div>
+
+<div class="log" id="log"></div>
+
+<script>
+const logEl = document.getElementById("log");
+const baseAtualEl = document.getElementById("base-atual");
+const topoAtualEl = document.getElementById("topo-atual");
+const stepEl = document.getElementById("step");
+
+function log(msg, cls) {
+  const div = document.createElement("div");
+  if (cls) div.className = cls;
+  const hora = new Date().toLocaleTimeString();
+  div.textContent = `[${hora}] ${msg}`;
+  logEl.appendChild(div);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+async function atualizarStatus() {
+  try {
+    const resp = await fetch("/status");
+    const dados = await resp.json();
+    baseAtualEl.textContent = dados.base.atual;
+    topoAtualEl.textContent = dados.topo.atual;
+  } catch (e) {
+    log("Falha ao consultar /status: " + e, "err");
+  }
+}
+
+async function mover(eixo, delta) {
+  const url = `/${eixo}/relativo`;
+  log(`Enviando POST ${url} delta=${delta}`, "cmd");
+  try {
+    const resp = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ delta })
+    });
+    const dados = await resp.json();
+    if (dados.ok) {
+      log(`OK: ${eixo} movido ${delta > 0 ? "+" : ""}${delta}°`, "ok");
+    } else {
+      log(`Erro: ${dados.erro}`, "err");
+    }
+  } catch (e) {
+    log("Falha na requisição: " + e, "err");
+  }
+  atualizarStatus();
+}
+
+function step() {
+  return parseInt(stepEl.value, 10) || 5;
+}
+
+function configurarBotao(el, eixo, sinal) {
+  let intervalo = null;
+
+  const iniciar = (ev) => {
+    ev.preventDefault();
+    mover(eixo, sinal * step());
+    intervalo = setInterval(() => mover(eixo, sinal * step()), 250);
+  };
+
+  const parar = () => {
+    if (intervalo) {
+      clearInterval(intervalo);
+      intervalo = null;
+    }
+  };
+
+  el.addEventListener("mousedown", iniciar);
+  el.addEventListener("touchstart", iniciar);
+  el.addEventListener("mouseup", parar);
+  el.addEventListener("mouseleave", parar);
+  el.addEventListener("touchend", parar);
+}
+
+configurarBotao(document.querySelector(".left"), "base", -1);
+configurarBotao(document.querySelector(".right"), "base", 1);
+configurarBotao(document.querySelector(".up"), "topo", 1);
+configurarBotao(document.querySelector(".down"), "topo", -1);
+
+document.addEventListener("keydown", (ev) => {
+  const mapa = {
+    ArrowLeft: ["base", -1],
+    ArrowRight: ["base", 1],
+    ArrowUp: ["topo", 1],
+    ArrowDown: ["topo", -1]
+  };
+  if (mapa[ev.key] && !ev.repeat) {
+    const [eixo, sinal] = mapa[ev.key];
+    mover(eixo, sinal * step());
+  }
+});
+
+atualizarStatus();
+setInterval(atualizarStatus, 1000);
+</script>
+
+</body>
+</html>
