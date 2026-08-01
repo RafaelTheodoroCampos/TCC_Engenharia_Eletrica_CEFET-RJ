@@ -71,22 +71,41 @@
     color: var(--texto-sec);
   }
 
-  .passo-control-header input {
-    width: 48px;
+  .setpoint-box {
+    display: flex;
+    align-items: center;
     background: var(--painel-2);
     border: 1px solid var(--borda);
     border-radius: 6px;
+    overflow: hidden;
+    transition: border-color 0.12s ease;
+  }
+
+  .setpoint-box:focus-within {
+    border-color: var(--accent);
+  }
+
+  .setpoint-box input {
+    width: 40px;
+    background: transparent;
+    border: none;
     color: var(--texto);
-    padding: 6px;
+    padding: 6px 2px 6px 10px;
     font-size: 14px;
     text-align: center;
     font-family: "SFMono-Regular", Consolas, Menlo, monospace;
   }
 
-  .passo-control-header input:focus {
+  .setpoint-box input:focus {
     outline: none;
-    border-color: var(--accent);
     box-shadow: none;
+  }
+
+  .setpoint-box .unidade {
+    padding-right: 10px;
+    color: var(--texto-sec);
+    font-size: 13px;
+    font-family: "SFMono-Regular", Consolas, Menlo, monospace;
   }
 
   .video-container {
@@ -143,14 +162,14 @@
 
   .dpad {
     display: grid;
-    grid-template-columns: 52px 52px 52px;
-    grid-template-rows: 52px 52px 52px;
-    gap: 8px;
+    grid-template-columns: 72px 72px 72px;
+    grid-template-rows: 72px 72px 72px;
+    gap: 10px;
     justify-content: center;
   }
 
   .dpad button {
-    font-size: 20px;
+    font-size: 28px;
     border: 1px solid var(--borda);
     border-radius: 6px;
     background: var(--painel-2);
@@ -219,8 +238,10 @@
     <div class="d-flex align-items-center gap-3 flex-wrap">
       <div class="passo-control-header">
         <label for="step">Setpoint de Passo</label>
-        <input id="step" type="number" value="5" min="1" max="45">
-        <span class="text-secondary">&deg;</span>
+        <div class="setpoint-box">
+          <input id="step" type="number" value="5" min="1" max="45">
+          <span class="unidade">&deg;</span>
+        </div>
       </div>
       <div class="d-flex gap-2">
         <span class="badge-industrial px-3 py-2 rounded-2">Base: <strong id="base-atual">--</strong>&deg;</span>
