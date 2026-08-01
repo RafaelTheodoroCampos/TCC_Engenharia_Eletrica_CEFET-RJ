@@ -1,2 +1,9 @@
 flask
 adafruit-circuitpython-servokit
+
+# picamera2 (e libcamera) NAO entram aqui: sao instalados via apt no Raspberry Pi OS
+#   sudo apt install -y python3-picamera2
+# e o venv precisa ser criado (ou ajustado) com acesso aos pacotes do sistema:
+#   python3 -m venv --system-site-packages servo_env
+# (se o venv ja existir, basta editar servo_env/pyvenv.cfg:
+#   include-system-site-packages = true)

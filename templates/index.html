@@ -5,89 +5,326 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Controle PTZ</title>
 <style>
-  body {
-    font-family: system-ui, sans-serif;
-    background: #111;
-    color: #eee;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 24px;
+  :root {
+    --bg: #0b0e14;
+    --painel: #131820;
+    --borda: #232b38;
+    --accent: #4f8fef;
+    --accent-dim: #2f6fd0;
+    --texto: #e8ecf1;
+    --texto-sec: #8b93a3;
+    --ok: #4ade80;
+    --err: #f87171;
+    --cmd: #60a5fa;
   }
-  h1 { margin-bottom: 4px; }
-  .status { margin-bottom: 20px; font-size: 1.1em; }
-  .controles { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: radial-gradient(circle at top, #10151f 0%, var(--bg) 60%);
+    color: var(--texto);
+    margin: 0;
+    padding: 28px 16px 48px;
+    min-height: 100vh;
+  }
+
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+
+  h1 {
+    font-size: 1.6em;
+    margin: 0;
+    letter-spacing: 0.3px;
+  }
+
+  h1 span {
+    color: var(--accent);
+  }
+
+  .badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--painel);
+    border: 1px solid var(--borda);
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 13px;
+    color: var(--texto-sec);
+  }
+
+  .badge strong {
+    color: var(--texto);
+    font-weight: 600;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--texto-sec);
+    flex-shrink: 0;
+  }
+
+  .dot.on {
+    background: var(--ok);
+    box-shadow: 0 0 6px var(--ok);
+  }
+
+  .dot.off {
+    background: var(--err);
+    box-shadow: 0 0 6px var(--err);
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 300px;
+    gap: 18px;
+    align-items: start;
+  }
+
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  .painel {
+    background: var(--painel);
+    border: 1px solid var(--borda);
+    border-radius: 14px;
+    padding: 16px;
+  }
+
+  .painel h2 {
+    margin: 0 0 14px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--texto-sec);
+  }
+
+  .video-container {
+    position: relative;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #000;
+    line-height: 0;
+  }
+
+  .video-container img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .live-badge {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(2px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 999px;
+    padding: 4px 10px 4px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+
+  .live-badge .dot {
+    background: var(--err);
+    box-shadow: 0 0 6px var(--err);
+    animation: pulse 1.6s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+  }
+
+  .passo-control {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .passo-control label {
+    font-size: 13px;
+    color: var(--texto-sec);
+  }
+
+  .passo-control input {
+    width: 60px;
+    background: var(--bg);
+    border: 1px solid var(--borda);
+    border-radius: 8px;
+    color: var(--texto);
+    padding: 6px 8px;
+    font-size: 14px;
+    text-align: center;
+  }
+
+  .passo-control input:focus {
+    outline: none;
+    border-color: var(--accent);
+  }
+
+  .passo-control .grau {
+    color: var(--texto-sec);
+  }
+
   .dpad {
     display: grid;
-    grid-template-columns: 72px 72px 72px;
-    grid-template-rows: 72px 72px 72px;
+    grid-template-columns: 64px 64px 64px;
+    grid-template-rows: 64px 64px 64px;
     gap: 8px;
-    margin-top: 16px;
+    justify-content: center;
   }
+
   .dpad button {
-    font-size: 28px;
-    border: none;
-    border-radius: 8px;
-    background: #2a2a2a;
-    color: #fff;
+    font-size: 24px;
+    border: 1px solid var(--borda);
+    border-radius: 10px;
+    background: #1b2230;
+    color: var(--texto);
     cursor: pointer;
     user-select: none;
+    transition: background 0.12s ease, transform 0.06s ease, border-color 0.12s ease;
   }
-  .dpad button:active { background: #444; }
+
+  .dpad button:hover {
+    border-color: var(--accent-dim);
+  }
+
+  .dpad button:active {
+    background: var(--accent-dim);
+    transform: scale(0.96);
+  }
+
   .up { grid-column: 2; grid-row: 1; }
   .left { grid-column: 1; grid-row: 2; }
   .center {
     grid-column: 2; grid-row: 2;
     display: flex; align-items: center; justify-content: center;
-    font-size: 13px; background: #000; border-radius: 8px;
+    font-size: 12px; font-weight: 600; letter-spacing: 0.5px;
+    background: var(--bg);
+    border: 1px solid var(--borda);
+    border-radius: 10px;
+    color: var(--texto-sec);
   }
   .right { grid-column: 3; grid-row: 2; }
   .down { grid-column: 2; grid-row: 3; }
-  .log {
-    margin-top: 24px;
-    width: 480px;
-    max-width: 90vw;
-    height: 240px;
-    overflow-y: auto;
-    background: #000;
-    border: 1px solid #333;
-    border-radius: 6px;
-    padding: 8px;
-    font-family: monospace;
-    font-size: 13px;
+
+  .dica {
+    margin-top: 14px;
+    font-size: 12px;
+    color: var(--texto-sec);
+    text-align: center;
+    line-height: 1.5;
   }
-  .log div { margin-bottom: 2px; }
-  .log .cmd { color: #6cf; }
-  .log .ok { color: #6f6; }
-  .log .err { color: #f66; }
-  label { font-size: 13px; }
-  input { width: 50px; }
+
+  .log-panel {
+    margin-top: 18px;
+  }
+
+  .log {
+    height: 220px;
+    overflow-y: auto;
+    background: var(--bg);
+    border: 1px solid var(--borda);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+    font-size: 12.5px;
+  }
+
+  .log div { margin-bottom: 3px; }
+  .log .cmd { color: var(--cmd); }
+  .log .ok { color: var(--ok); }
+  .log .err { color: var(--err); }
 </style>
 </head>
 <body>
 
-<h1>Controle PTZ</h1>
-<div class="status">Base: <span id="base-atual">--</span>&deg;  |  Topo: <span id="topo-atual">--</span>&deg;</div>
+<div class="container">
 
-<div class="controles">
-  <label>Passo: <input id="step" type="number" value="5" min="1" max="45"></label>&deg;
+  <header>
+    <h1>Controle <span>PTZ</span></h1>
+    <div class="badges">
+      <span class="badge"><span class="dot" id="conexao-dot"></span><span id="conexao-texto">conectando...</span></span>
+      <span class="badge">Base: <strong id="base-atual">--</strong>&deg;</span>
+      <span class="badge">Topo: <strong id="topo-atual">--</strong>&deg;</span>
+    </div>
+  </header>
+
+  <div class="layout">
+
+    <div class="painel">
+      <h2>Câmera</h2>
+      <div class="video-container">
+        <span class="live-badge"><span class="dot"></span>AO VIVO</span>
+        <img src="/video_feed" alt="Câmera ao vivo">
+      </div>
+    </div>
+
+    <div class="painel">
+      <h2>Controle</h2>
+
+      <div class="passo-control">
+        <label for="step">Passo</label>
+        <input id="step" type="number" value="5" min="1" max="45">
+        <span class="grau">&deg;</span>
+      </div>
+
+      <div class="dpad">
+        <button class="up">&#8593;</button>
+        <button class="left">&#8592;</button>
+        <div class="center">PTZ</div>
+        <button class="right">&#8594;</button>
+        <button class="down">&#8595;</button>
+      </div>
+
+      <div class="dica">Setas do teclado também funcionam.<br>Segure para mover contínuo.</div>
+    </div>
+
+  </div>
+
+  <div class="painel log-panel">
+    <h2>Log de comandos</h2>
+    <div class="log" id="log"></div>
+  </div>
+
 </div>
-
-<div class="dpad">
-  <button class="up">&#8593;</button>
-  <button class="left">&#8592;</button>
-  <div class="center">PTZ</div>
-  <button class="right">&#8594;</button>
-  <button class="down">&#8595;</button>
-</div>
-
-<div class="log" id="log"></div>
 
 <script>
 const logEl = document.getElementById("log");
 const baseAtualEl = document.getElementById("base-atual");
 const topoAtualEl = document.getElementById("topo-atual");
 const stepEl = document.getElementById("step");
+const conexaoDotEl = document.getElementById("conexao-dot");
+const conexaoTextoEl = document.getElementById("conexao-texto");
 
 function log(msg, cls) {
   const div = document.createElement("div");
@@ -98,13 +335,20 @@ function log(msg, cls) {
   logEl.scrollTop = logEl.scrollHeight;
 }
 
+function marcarConexao(ok) {
+  conexaoDotEl.className = "dot " + (ok ? "on" : "off");
+  conexaoTextoEl.textContent = ok ? "conectado" : "desconectado";
+}
+
 async function atualizarStatus() {
   try {
     const resp = await fetch("/status");
     const dados = await resp.json();
     baseAtualEl.textContent = dados.base.atual;
     topoAtualEl.textContent = dados.topo.atual;
+    marcarConexao(true);
   } catch (e) {
+    marcarConexao(false);
     log("Falha ao consultar /status: " + e, "err");
   }
 }
