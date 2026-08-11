@@ -188,6 +188,13 @@
     transform: scale(0.96);
   }
 
+  .dpad button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .dpad button:disabled:hover { border-color: var(--borda); }
+
   .up { grid-column: 2; grid-row: 1; }
   .left { grid-column: 1; grid-row: 2; }
   .center {
@@ -298,6 +305,26 @@ const baseAtualEl = document.getElementById("base-atual");
 const topoAtualEl = document.getElementById("topo-atual");
 const stepEl = document.getElementById("step");
 
+const botaoEsquerda = document.querySelector(".left");
+const botaoDireita = document.querySelector(".right");
+const botaoCima = document.querySelector(".up");
+const botaoBaixo = document.querySelector(".down");
+
+// Precisam bater com o clamp de mover_base/mover_topo em servo_controller.py.
+const LIMITE_MIN = 0;
+const LIMITE_MAX = 180;
+
+// Última posição conhecida de cada eixo, usada tanto para desabilitar os
+// botões quanto para bloquear o atalho de teclado no limite.
+const posicaoAtual = { base: null, topo: null };
+const posicaoAlvo = { base: null, topo: null };
+
+// Enquanto travado[eixo] for true, esse eixo não aceita novo comando - fica
+// esperando o loop do Pi (controlador() em servo_controller.py) terminar de
+// rampar até o alvo, pra não sobrepor movimentos.
+const travado = { base: false, topo: false };
+let pollRapido = null;
+
 function log(msg, cls) {
   const div = document.createElement("div");
   if (cls) div.className = cls;
@@ -307,12 +334,42 @@ function log(msg, cls) {
   logEl.scrollTop = logEl.scrollHeight;
 }
 
+function atualizarEstadoBotoes() {
+  botaoEsquerda.disabled = travado.base || posicaoAtual.base <= LIMITE_MIN;
+  botaoDireita.disabled = travado.base || posicaoAtual.base >= LIMITE_MAX;
+  botaoCima.disabled = travado.topo || posicaoAtual.topo <= LIMITE_MIN;
+  botaoBaixo.disabled = travado.topo || posicaoAtual.topo >= LIMITE_MAX;
+}
+
+// Enquanto algum eixo estiver travado, consulta /status com mais frequência
+// (a cada 150ms) só pra detectar rápido quando o movimento terminou; se
+// nada estiver travado, o setInterval normal de 1s já basta.
+function garantirPollRapido() {
+  if (pollRapido) return;
+  pollRapido = setInterval(async () => {
+    await atualizarStatus();
+    if (!travado.base && !travado.topo) {
+      clearInterval(pollRapido);
+      pollRapido = null;
+    }
+  }, 150);
+}
+
 async function atualizarStatus() {
   try {
     const resp = await fetch("/status");
     const dados = await resp.json();
     baseAtualEl.textContent = dados.base.atual;
     topoAtualEl.textContent = dados.topo.atual;
+    posicaoAtual.base = dados.base.atual;
+    posicaoAtual.topo = dados.topo.atual;
+    posicaoAlvo.base = dados.base.alvo;
+    posicaoAlvo.topo = dados.topo.alvo;
+
+    if (travado.base && posicaoAtual.base === posicaoAlvo.base) travado.base = false;
+    if (travado.topo && posicaoAtual.topo === posicaoAlvo.topo) travado.topo = false;
+
+    atualizarEstadoBotoes();
   } catch (e) {
     log("Falha ao consultar /status: " + e, "err");
   }
@@ -343,33 +400,37 @@ function step() {
   return parseInt(stepEl.value, 10) || 5;
 }
 
-function configurarBotao(el, eixo, sinal) {
-  let intervalo = null;
+// Um único POST por gesto com o delta total: o Pi já tem um loop interno
+// (controlador() em servo_controller.py, STEP=1 a cada UPDATE_TIME=0.01s)
+// que rampa a posição atual até o alvo, então a suavização acontece no
+// servidor - nao faz sentido fatiar isso em varias chamadas HTTP daqui.
+// Enquanto esse loop não termina (eixo travado), nem clique nem tecla
+// disparam um novo comando - evita sobrepor movimentos no mesmo eixo.
+function tentarMover(eixo, sinal) {
+  if (travado[eixo]) return;
 
-  const iniciar = (ev) => {
-    ev.preventDefault();
-    mover(eixo, sinal * step());
-    intervalo = setInterval(() => mover(eixo, sinal * step()), 250);
-  };
+  const noLimite = sinal < 0
+    ? posicaoAtual[eixo] <= LIMITE_MIN
+    : posicaoAtual[eixo] >= LIMITE_MAX;
+  if (noLimite) return;
 
-  const parar = () => {
-    if (intervalo) {
-      clearInterval(intervalo);
-      intervalo = null;
-    }
-  };
-
-  el.addEventListener("mousedown", iniciar);
-  el.addEventListener("touchstart", iniciar);
-  el.addEventListener("mouseup", parar);
-  el.addEventListener("mouseleave", parar);
-  el.addEventListener("touchend", parar);
+  travado[eixo] = true;
+  atualizarEstadoBotoes();
+  garantirPollRapido();
+  mover(eixo, sinal * step());
 }
 
-configurarBotao(document.querySelector(".left"), "base", -1);
-configurarBotao(document.querySelector(".right"), "base", 1);
-configurarBotao(document.querySelector(".up"), "topo", -1);
-configurarBotao(document.querySelector(".down"), "topo", 1);
+function configurarBotao(el, eixo, sinal) {
+  el.addEventListener("click", (ev) => {
+    ev.preventDefault();
+    tentarMover(eixo, sinal);
+  });
+}
+
+configurarBotao(botaoEsquerda, "base", -1);
+configurarBotao(botaoDireita, "base", 1);
+configurarBotao(botaoCima, "topo", -1);
+configurarBotao(botaoBaixo, "topo", 1);
 
 document.addEventListener("keydown", (ev) => {
   const mapa = {
@@ -380,7 +441,7 @@ document.addEventListener("keydown", (ev) => {
   };
   if (mapa[ev.key] && !ev.repeat) {
     const [eixo, sinal] = mapa[ev.key];
-    mover(eixo, sinal * step());
+    tentarMover(eixo, sinal);
   }
 });
 
