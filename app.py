@@ -1,4 +1,6 @@
-from flask import Flask, request, jsonify, render_template
+import os
+
+from flask import Flask, request, jsonify, render_template, Response
 
 
 from servo_controller import (
@@ -8,8 +10,19 @@ from servo_controller import (
     mover_topo_relativo,
     get_posicoes
 )
+from camera_stream import iniciar_camera, gerar_mjpeg
 
 app = Flask(__name__)
+
+# app.run() usa use_reloader=True: com o reloader ativo, este arquivo é
+# executado duas vezes (processo monitor + processo real). A câmera é um
+# recurso exclusivo (diferente do PCA9685), então só pode ser aberta uma
+# vez - por isso a inicialização só roda no processo real (WERKZEUG_RUN_MAIN)
+# ou quando o reloader nem está em uso (ex.: execução manual/testes).
+RELOADER_ATIVO = True  # mantido em sincronia com use_reloader= no app.run() abaixo
+
+if not RELOADER_ATIVO or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+    iniciar_camera()
 
 
 def _extrair_valor(chave):
@@ -85,9 +98,19 @@ def status():
     return jsonify(get_posicoes())
 
 
+@app.get("/video_feed")
+def video_feed():
+
+    return Response(
+        gerar_mjpeg(),
+        mimetype="multipart/x-mixed-replace; boundary=frame"
+    )
+
+
 if __name__ == "__main__":
     app.run(
         host="0.0.0.0",
         port=5000,
-        use_reloader=True
+        use_reloader=True,
+        threaded=True
     )
