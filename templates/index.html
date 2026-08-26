@@ -122,37 +122,6 @@
     height: auto;
   }
 
-  .live-badge {
-    position: absolute;
-    top: 10px;
-    left: 10px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    background: rgba(0, 0, 0, 0.6);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 4px;
-    padding: 4px 10px 4px 8px;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-    color: #fff;
-  }
-
-  .live-badge .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--err);
-    box-shadow: 0 0 6px var(--err);
-    animation: pulse 1.6s infinite;
-  }
-
-  @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.35; }
-  }
-
   .painel-controle-body {
     display: flex;
     align-items: center;
@@ -265,7 +234,6 @@
         <div class="card-header">Câmera</div>
         <div class="card-body">
           <div class="video-container">
-            <span class="live-badge"><span class="dot"></span>AO VIVO</span>
             <img src="/video_feed" alt="Câmera ao vivo">
           </div>
         </div>
