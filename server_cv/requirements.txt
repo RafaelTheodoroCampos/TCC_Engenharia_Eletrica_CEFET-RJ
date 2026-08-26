@@ -1,3 +1,5 @@
 opencv-python
 requests
 python-dotenv
+setuptools<81  # yolov5 ainda depende de pkg_resources, removido no setuptools 81+
+yolov5
