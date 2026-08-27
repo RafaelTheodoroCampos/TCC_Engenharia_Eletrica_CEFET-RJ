@@ -109,6 +109,12 @@ print(ptz.status())  # confirma que o angulo mudou
    que sempre mantém só o frame mais recente (mesmo padrão de `threading.Condition` já usado no
    lado do Pi, em `camera_stream.py`) — um consumidor lento passa a pular frames em vez de
    acumular atraso.
+5. **Painel trava para sempre se o Pi reiniciar/perder rede** — `cv2.VideoCapture.read()` às vezes
+   não retorna erro quando a conexão morre, só fica bloqueado pra sempre (visto na prática: o
+   painel ficou travado depois de reiniciar o `servo_api` no Pi). Corrigido com um watchdog numa
+   thread separada em `VideoStream`: se passar `TIMEOUT_SEM_FRAME` (5s) sem nenhum frame novo, ele
+   força `cap.release()` de fora pra destravar a leitura, e a reconexão usa backoff exponencial
+   (2s → 4s → ... até um teto de 30s) pra nunca martelar o Pi com tentativas continuas.
 
 ## Próximos passos (fora do escopo desta estrutura)
 
