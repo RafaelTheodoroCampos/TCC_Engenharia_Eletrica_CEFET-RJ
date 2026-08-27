@@ -115,8 +115,14 @@ class VideoStream:
             with self._condition:
                 self._condition.wait(timeout=1)
                 frame = self._frame_atual
+            # copia defensiva: quem consome o frame costuma desenhar em cima
+            # dele (bounding boxes, overlay). Sem copiar, esse desenho mutaria
+            # o mesmo array guardado em _frame_atual - e se nenhum frame novo
+            # chegar antes do proximo timeout, o consumidor recebe de novo o
+            # MESMO array ja anotado e desenha por cima de novo (efeito "eco"
+            # visual, anotacoes se acumulando a cada rodada).
             if frame is not None:
-                yield frame
+                yield frame.copy()
 
     def __enter__(self):
         self.abrir()
