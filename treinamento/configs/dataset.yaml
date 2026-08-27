@@ -1,0 +1,8 @@
+# Aponta pro dataset ja convertido pro formato YOLO (ver treinamento/scripts/preparar_dataset.py).
+# Caminhos relativos a este arquivo.
+path: ../../data/processado
+train: images/train
+val: images/val
+
+names:
+  0: license_plate
