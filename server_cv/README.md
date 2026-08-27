@@ -1,0 +1,96 @@
+# server_cv — servidor de processamento externo
+
+Roda no PC (não no Raspberry Pi). O Pi fica só com o controle de servo e o streaming de vídeo
+(`app.py`, `camera_stream.py`, `servo_controller.py`, na raiz do repositório) — toda a
+inteligência de visão computacional entra aqui.
+
+## Estrutura
+
+Nesta fase, só duas partes têm implementação de verdade; o resto é interface/esqueleto para as
+peças que ainda serão desenvolvidas (ROI, OCR, lógica de controle):
+
+| Pasta | Status | O que é |
+|---|---|---|
+| `captura/` | **Funcional** | `VideoStream` — conecta no `/video_feed` do Pi e gera frames (leitura numa thread própria, ver nota de latência abaixo) |
+| `ptz/` | **Funcional** | `ClientePTZ` — wrapper dos endpoints existentes do Pi (`/base`, `/topo`, `/status`, etc.) |
+| `roi/` | **Parcialmente funcional** | `DetectorROI` (ABC) + `BoundingBox` (contrato) e `DetectorYoloPlacas` — implementação real usando o modelo pré-treinado `keremberke/yolov5n-license-plate` (Hugging Face) |
+| `ocr/` | Interface | `LeitorPlaca` (ABC) — contrato para a futura leitura da placa recortada |
+| `controle/` | Esqueleto | `LoopControle` — orquestra captura → detecção → decisão, com as dependências injetadas; a decisão em si (`_decidir_e_agir`) ainda não está implementada |
+
+`DetectorYoloPlacas` é um modelo de placas **de terceiros** (não treinado por nós), usado como
+validação de ponta a ponta do pipeline (câmera → detecção → bounding box) enquanto não temos um
+modelo próprio treinado para o TCC. Testar com `python -m server_cv.visualizar_deteccao` — abre
+uma janela ao vivo com a bounding box desenhada sobre o stream do Pi.
+
+## Setup
+
+```bash
+cd server_cv
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+copy .env.example .env
+# editar .env com o IP atual do Pi (é dinâmico/DHCP, pode mudar)
+```
+
+## Rodar
+
+A partir da raiz do repositório (não de dentro de `server_cv/`), porque os módulos usam
+imports relativos entre si:
+
+```bash
+python -m server_cv.main
+```
+
+Isso hoje só valida a parte funcional: conecta no stream de vídeo do Pi e confirma o status
+atual do PTZ. Não roda o `LoopControle` de ponta a ponta — isso só faz sentido quando existir
+uma implementação real de `DetectorROI` (e depois `LeitorPlaca`) para injetar nele.
+
+## Testar as partes isoladamente
+
+```python
+from server_cv import config
+from server_cv.captura.video_stream import VideoStream
+from server_cv.ptz.cliente_ptz import ClientePTZ
+
+vs = VideoStream(f"{config.PI_BASE_URL}/video_feed")
+with vs:
+    frame = next(vs.frames())
+    print(frame.shape)
+
+ptz = ClientePTZ(config.PI_BASE_URL)
+print(ptz.status())
+ptz.mover_base_relativo(5)
+print(ptz.status())  # confirma que o angulo mudou
+```
+
+## Pegadinhas resolvidas (documentar se o venv for recriado)
+
+1. **`ModuleNotFoundError: No module named 'pkg_resources'`** — o `yolov5` (pacote antigo, não
+   mantido ativamente) ainda depende de `pkg_resources`, removido do `setuptools` a partir da
+   versão 81. Por isso o pin `setuptools<81` no `requirements.txt`.
+2. **`cv2.imshow` falha com "function is not implemented"** — a `ultralytics` (dependência do
+   `yolov5`) traz `opencv-python-headless` junto, que não tem suporte a GUI. Como os dois pacotes
+   instalam no mesmo diretório `cv2`, um acaba sobrescrevendo o outro. Se isso voltar a acontecer:
+   `pip uninstall opencv-python-headless opencv-python -y && pip install opencv-python`.
+3. **`torch.load` falha com `WeightsUnpickler error`** — o checkpoint do `yolov5n-license-plate`
+   é do formato antigo (modelo inteiro serializado via pickle); o PyTorch 2.6+ mudou o padrão de
+   `torch.load` para `weights_only=True` por segurança. `detector_yolo_placas.py` faz um patch
+   local de `torch.load` forçando `weights_only=False` só para esse carregamento — aceitável por
+   ser um checkpoint de origem conhecida (Hugging Face, modelo público e documentado), mas **não
+   generalizar esse patch pra outros carregamentos** sem avaliar a origem do arquivo.
+4. **Latência crescente no stream ao vivo (frames cada vez mais atrasados)** — `cv2.VideoCapture`
+   enfileira frames internamente; como a detecção em CPU é mais lenta que a chegada de frames do
+   Pi, a fila crescia sem limite. Corrigido fazendo `VideoStream` ler o stream numa thread própria
+   que sempre mantém só o frame mais recente (mesmo padrão de `threading.Condition` já usado no
+   lado do Pi, em `camera_stream.py`) — um consumidor lento passa a pular frames em vez de
+   acumular atraso.
+
+## Próximos passos (fora do escopo desta estrutura)
+
+- Treinar um modelo de placas próprio (o `DetectorYoloPlacas` atual usa pesos de terceiros,
+  suficiente para validar o pipeline, mas não é uma contribuição do TCC).
+- Implementar uma classe concreta de `LeitorPlaca` (OCR).
+- Implementar a lógica de `LoopControle._decidir_e_agir`: a partir das detecções, calcular o
+  ajuste de pan/tilt (via `ClientePTZ`) para centralizar a placa, e acionar o OCR quando bem
+  enquadrada.

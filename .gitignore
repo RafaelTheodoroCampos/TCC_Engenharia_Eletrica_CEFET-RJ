@@ -13,6 +13,9 @@ venv/
 env/
 .venv/
 
+# Configuracao local (IP do Pi, etc.)
+.env
+
 # Jupyter
 .ipynb_checkpoints/
 
