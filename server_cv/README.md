@@ -12,7 +12,7 @@ peças que ainda serão desenvolvidas (ROI, OCR, lógica de controle):
 |---|---|---|
 | `captura/` | **Funcional** | `VideoStream` — conecta no `/video_feed` do Pi e gera frames (leitura numa thread própria, ver nota de latência abaixo) |
 | `ptz/` | **Funcional** | `ClientePTZ` — wrapper dos endpoints existentes do Pi (`/base`, `/topo`, `/status`, etc.) |
-| `descoberta_pi.py` | **Funcional** | `resolver_host_do_pi` — tenta o `PI_HOST` do `.env`; se não responder, varre a rede local procurando a porta do Flask do Pi. O IP do Pi é dinâmico (DHCP), então `main.py`/`visualizar_deteccao.py` nunca ficam presos a um IP desatualizado |
+| `descoberta_pi.py` | **Funcional** | `resolver_host_do_pi` — tenta o `PI_HOST` do `.env`; se não responder, varre a rede local procurando a porta do Flask do Pi. O IP do Pi é dinâmico (DHCP), então `painel_web`/`visualizar_deteccao.py` nunca ficam presos a um IP desatualizado |
 | `roi/` | **Parcialmente funcional** | `detector.py` (ABC `DetectorROI`) + `tipos.py` (`BoundingBox`) — o contrato. `modelos/` guarda as implementações concretas, uma por arquivo |
 | `ocr/` | Interface | `LeitorPlaca` (ABC) — contrato para a futura leitura da placa recortada |
 | `controle/` | Esqueleto | `LoopControle` — orquestra captura → detecção → decisão, com as dependências injetadas; a decisão em si (`_decidir_e_agir`) ainda não está implementada |
@@ -25,7 +25,7 @@ peças que ainda serão desenvolvidas (ROI, OCR, lógica de controle):
 
 Conforme o fine-tuning (ver [`treinamento/`](../treinamento/)) gerar um modelo próprio, ele entra
 aqui como um novo arquivo/classe nesta mesma pasta — o resto do sistema não precisa mudar, só
-qual implementação de `DetectorROI` é injetada em `main.py`.
+qual implementação de `DetectorROI` é injetada em `painel_web/app.py`.
 
 ### `painel_web/` — painel de operação (apresentação)
 
@@ -62,12 +62,13 @@ A partir da raiz do repositório (não de dentro de `server_cv/`), porque os mó
 imports relativos entre si:
 
 ```bash
-python -m server_cv.main
+python -m server_cv.painel_web.app
 ```
 
-Isso hoje só valida a parte funcional: conecta no stream de vídeo do Pi e confirma o status
-atual do PTZ. Não roda o `LoopControle` de ponta a ponta — isso só faz sentido quando existir
-uma implementação real de `DetectorROI` (e depois `LeitorPlaca`) para injetar nele.
+Abre o painel de operação em `http://localhost:5001` — é a forma principal de rodar/demonstrar
+o sistema. `LoopControle` (controle automático, sem operador) ainda não está implementado —
+isso só faz sentido quando existir uma implementação real de `DetectorROI` mais robusta e de
+`LeitorPlaca` para injetar nele.
 
 ## Testar as partes isoladamente
 
