@@ -12,6 +12,7 @@ peças que ainda serão desenvolvidas (ROI, OCR, lógica de controle):
 |---|---|---|
 | `captura/` | **Funcional** | `VideoStream` — conecta no `/video_feed` do Pi e gera frames (leitura numa thread própria, ver nota de latência abaixo) |
 | `ptz/` | **Funcional** | `ClientePTZ` — wrapper dos endpoints existentes do Pi (`/base`, `/topo`, `/status`, etc.) |
+| `descoberta_pi.py` | **Funcional** | `resolver_host_do_pi` — tenta o `PI_HOST` do `.env`; se não responder, varre a rede local procurando a porta do Flask do Pi. O IP do Pi é dinâmico (DHCP), então `main.py`/`visualizar_deteccao.py` nunca ficam presos a um IP desatualizado |
 | `roi/` | **Parcialmente funcional** | `detector.py` (ABC `DetectorROI`) + `tipos.py` (`BoundingBox`) — o contrato. `modelos/` guarda as implementações concretas, uma por arquivo |
 | `ocr/` | Interface | `LeitorPlaca` (ABC) — contrato para a futura leitura da placa recortada |
 | `controle/` | Esqueleto | `LoopControle` — orquestra captura → detecção → decisão, com as dependências injetadas; a decisão em si (`_decidir_e_agir`) ainda não está implementada |

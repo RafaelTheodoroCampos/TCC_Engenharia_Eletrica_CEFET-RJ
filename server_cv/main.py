@@ -1,13 +1,17 @@
 from . import config
 from .captura.video_stream import VideoStream
+from .descoberta_pi import resolver_host_do_pi
 from .ptz.cliente_ptz import ClientePTZ
 
 
 def main():
-    video_stream = VideoStream(f"{config.PI_BASE_URL}/video_feed")
-    cliente_ptz = ClientePTZ(config.PI_BASE_URL)
+    host_pi = resolver_host_do_pi(config.PI_HOST, config.PI_PORT)
+    base_url = f"http://{host_pi}:{config.PI_PORT}"
 
-    print(f"Conectando no Pi em {config.PI_BASE_URL} ...")
+    video_stream = VideoStream(f"{base_url}/video_feed")
+    cliente_ptz = ClientePTZ(base_url)
+
+    print(f"Conectando no Pi em {base_url} ...")
     print("Status atual do PTZ:", cliente_ptz.status())
 
     with video_stream:
