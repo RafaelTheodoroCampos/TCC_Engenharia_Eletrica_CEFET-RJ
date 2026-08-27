@@ -1,8 +1,8 @@
 import torch
 import yolov5
 
-from .detector import DetectorROI
-from .tipos import BoundingBox
+from ..detector import DetectorROI
+from ..tipos import BoundingBox
 
 # checkpoint do yolov5 (formato antigo, modelo completo serializado via pickle) -
 # o torch>=2.6 mudou o padrao de torch.load para weights_only=True por seguranca,
@@ -20,7 +20,7 @@ def _torch_load_permissivo(*args, **kwargs):
 torch.load = _torch_load_permissivo
 
 
-class DetectorYoloPlacas(DetectorROI):
+class DetectorYoloV5PlacasTerceiros(DetectorROI):
 
     def __init__(self, confianca_minima=0.4):
         self.modelo = yolov5.load("keremberke/yolov5n-license-plate")

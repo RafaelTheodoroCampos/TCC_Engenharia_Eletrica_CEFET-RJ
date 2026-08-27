@@ -1,8 +1,7 @@
 # server_cv — servidor de processamento externo
 
 Roda no PC (não no Raspberry Pi). O Pi fica só com o controle de servo e o streaming de vídeo
-(`app.py`, `camera_stream.py`, `servo_controller.py`, na raiz do repositório) — toda a
-inteligência de visão computacional entra aqui.
+(ver [`raspberry_pi/`](../raspberry_pi/)) — toda a inteligência de visão computacional entra aqui.
 
 ## Estrutura
 
@@ -13,14 +12,22 @@ peças que ainda serão desenvolvidas (ROI, OCR, lógica de controle):
 |---|---|---|
 | `captura/` | **Funcional** | `VideoStream` — conecta no `/video_feed` do Pi e gera frames (leitura numa thread própria, ver nota de latência abaixo) |
 | `ptz/` | **Funcional** | `ClientePTZ` — wrapper dos endpoints existentes do Pi (`/base`, `/topo`, `/status`, etc.) |
-| `roi/` | **Parcialmente funcional** | `DetectorROI` (ABC) + `BoundingBox` (contrato) e `DetectorYoloPlacas` — implementação real usando o modelo pré-treinado `keremberke/yolov5n-license-plate` (Hugging Face) |
+| `roi/` | **Parcialmente funcional** | `detector.py` (ABC `DetectorROI`) + `tipos.py` (`BoundingBox`) — o contrato. `modelos/` guarda as implementações concretas, uma por arquivo |
 | `ocr/` | Interface | `LeitorPlaca` (ABC) — contrato para a futura leitura da placa recortada |
 | `controle/` | Esqueleto | `LoopControle` — orquestra captura → detecção → decisão, com as dependências injetadas; a decisão em si (`_decidir_e_agir`) ainda não está implementada |
 
-`DetectorYoloPlacas` é um modelo de placas **de terceiros** (não treinado por nós), usado como
-validação de ponta a ponta do pipeline (câmera → detecção → bounding box) enquanto não temos um
-modelo próprio treinado para o TCC. Testar com `python -m server_cv.visualizar_deteccao` — abre
-uma janela ao vivo com a bounding box desenhada sobre o stream do Pi.
+### `roi/modelos/` — implementações concretas do detector
+
+| Arquivo | O que é |
+|---|---|
+| `yolov5_placas_terceiros.py` (`DetectorYoloV5PlacasTerceiros`) | Modelo de placas **de terceiros** (`keremberke/yolov5n-license-plate`, Hugging Face) — não treinado por nós, usado pra validar o pipeline de ponta a ponta (câmera → detecção → bounding box) enquanto não existe um modelo próprio |
+
+Conforme o fine-tuning (ver [`treinamento/`](../treinamento/)) gerar um modelo próprio, ele entra
+aqui como um novo arquivo/classe nesta mesma pasta — o resto do sistema não precisa mudar, só
+qual implementação de `DetectorROI` é injetada em `main.py`.
+
+Testar com `python -m server_cv.visualizar_deteccao` — abre uma janela ao vivo com a bounding box
+desenhada sobre o stream do Pi.
 
 ## Setup
 
@@ -75,10 +82,11 @@ print(ptz.status())  # confirma que o angulo mudou
    `pip uninstall opencv-python-headless opencv-python -y && pip install opencv-python`.
 3. **`torch.load` falha com `WeightsUnpickler error`** — o checkpoint do `yolov5n-license-plate`
    é do formato antigo (modelo inteiro serializado via pickle); o PyTorch 2.6+ mudou o padrão de
-   `torch.load` para `weights_only=True` por segurança. `detector_yolo_placas.py` faz um patch
-   local de `torch.load` forçando `weights_only=False` só para esse carregamento — aceitável por
-   ser um checkpoint de origem conhecida (Hugging Face, modelo público e documentado), mas **não
-   generalizar esse patch pra outros carregamentos** sem avaliar a origem do arquivo.
+   `torch.load` para `weights_only=True` por segurança. `roi/modelos/yolov5_placas_terceiros.py`
+   faz um patch local de `torch.load` forçando `weights_only=False` só para esse carregamento —
+   aceitável por ser um checkpoint de origem conhecida (Hugging Face, modelo público e
+   documentado), mas **não generalizar esse patch pra outros carregamentos** sem avaliar a origem
+   do arquivo.
 4. **Latência crescente no stream ao vivo (frames cada vez mais atrasados)** — `cv2.VideoCapture`
    enfileira frames internamente; como a detecção em CPU é mais lenta que a chegada de frames do
    Pi, a fila crescia sem limite. Corrigido fazendo `VideoStream` ler o stream numa thread própria
@@ -88,8 +96,8 @@ print(ptz.status())  # confirma que o angulo mudou
 
 ## Próximos passos (fora do escopo desta estrutura)
 
-- Treinar um modelo de placas próprio (o `DetectorYoloPlacas` atual usa pesos de terceiros,
-  suficiente para validar o pipeline, mas não é uma contribuição do TCC).
+- Treinar um modelo de placas próprio (o `DetectorYoloV5PlacasTerceiros` atual usa pesos de
+  terceiros, suficiente para validar o pipeline, mas não é uma contribuição do TCC).
 - Implementar uma classe concreta de `LeitorPlaca` (OCR).
 - Implementar a lógica de `LoopControle._decidir_e_agir`: a partir das detecções, calcular o
   ajuste de pan/tilt (via `ClientePTZ`) para centralizar a placa, e acionar o OCR quando bem
