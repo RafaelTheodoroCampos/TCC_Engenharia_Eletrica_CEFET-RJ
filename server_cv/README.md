@@ -27,8 +27,23 @@ Conforme o fine-tuning (ver [`treinamento/`](../treinamento/)) gerar um modelo p
 aqui como um novo arquivo/classe nesta mesma pasta — o resto do sistema não precisa mudar, só
 qual implementação de `DetectorROI` é injetada em `main.py`.
 
-Testar com `python -m server_cv.visualizar_deteccao` — abre uma janela ao vivo com a bounding box
-desenhada sobre o stream do Pi.
+### `painel_web/` — painel de operação (apresentação)
+
+Aplicação Flask própria do servidor, na porta 5001 — **é o painel real de uso/demonstração**,
+substitui a antiga janela OpenCV (`visualizar_deteccao.py`, que ainda existe mas não recebe mais
+polimento). Reaproveita o mesmo template visual do Pi (Bootstrap, D-pad, log de comandos):
+
+- `/video_feed`: processa o stream do Pi (detecção + overlay via `visualizacao.py` — cabeçalho,
+  status "buscando/placa detectada", FPS, recorte ampliado da placa) e serve o resultado anotado.
+- `/base`, `/topo`, `/base/relativo`, `/topo/relativo`, `/status`: repassam pro Pi via
+  `ClientePTZ` — o navegador fala só com o servidor.
+
+Rodar: `python -m server_cv.painel_web.app`, depois abrir `http://localhost:5001`.
+
+### `visualizar_deteccao.py` — janela OpenCV (dev only)
+
+Ferramenta de debug rápida sem precisar de navegador. `python -m server_cv.visualizar_deteccao`
+abre uma janela ao vivo com a bounding box desenhada sobre o stream do Pi.
 
 ## Setup
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Protótipo PTZ &middot; Controle da Câmera</title>
+<title>Painel de Operação &middot; Detecção de Placas</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
 <style>
   :root {
@@ -122,37 +122,6 @@
     height: auto;
   }
 
-  .live-badge {
-    position: absolute;
-    top: 10px;
-    left: 10px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    background: rgba(0, 0, 0, 0.6);
-    border: 1px solid rgba(255, 255, 255, 0.15);
-    border-radius: 4px;
-    padding: 4px 10px 4px 8px;
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-    color: #fff;
-  }
-
-  .live-badge .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--err);
-    box-shadow: 0 0 6px var(--err);
-    animation: pulse 1.6s infinite;
-  }
-
-  @keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.35; }
-  }
-
   .painel-controle-body {
     display: flex;
     align-items: center;
@@ -240,8 +209,8 @@
 
   <header class="card flex-row flex-wrap align-items-center justify-content-between gap-3 px-4 py-3 mb-3">
     <div>
-      <h1 class="h4 fw-bold mb-1">Protótipo PTZ</h1>
-      <p class="mb-0 small text-secondary">Controle da câmera de captura de placas &mdash; TCC Visão Computacional</p>
+      <h1 class="h4 fw-bold mb-1">Painel de Operação</h1>
+      <p class="mb-0 small text-secondary">Detecção de placas em tempo real &mdash; TCC Visão Computacional</p>
     </div>
     <div class="d-flex align-items-center gap-3 flex-wrap">
       <div class="passo-control-header">
@@ -262,11 +231,10 @@
 
     <div class="col-lg-5">
       <div class="card h-100">
-        <div class="card-header">Câmera</div>
+        <div class="card-header">Câmera &mdash; Detecção de Placa</div>
         <div class="card-body">
           <div class="video-container">
-            <span class="live-badge"><span class="dot"></span>AO VIVO</span>
-            <img src="/video_feed" alt="Câmera ao vivo">
+            <img src="/video_feed" alt="Câmera com detecção ao vivo">
           </div>
         </div>
       </div>
@@ -310,7 +278,7 @@ const botaoDireita = document.querySelector(".right");
 const botaoCima = document.querySelector(".up");
 const botaoBaixo = document.querySelector(".down");
 
-// Precisam bater com o clamp de mover_base/mover_topo em servo_controller.py.
+// Precisam bater com o clamp de mover_base/mover_topo em servo_controller.py (no Pi).
 const LIMITE_MIN = 0;
 const LIMITE_MAX = 180;
 
@@ -403,7 +371,7 @@ function step() {
 // Um único POST por gesto com o delta total: o Pi já tem um loop interno
 // (controlador() em servo_controller.py, STEP=1 a cada UPDATE_TIME=0.01s)
 // que rampa a posição atual até o alvo, então a suavização acontece no
-// servidor - nao faz sentido fatiar isso em varias chamadas HTTP daqui.
+// Pi - nao faz sentido fatiar isso em varias chamadas HTTP daqui.
 // Enquanto esse loop não termina (eixo travado), nem clique nem tecla
 // disparam um novo comando - evita sobrepor movimentos no mesmo eixo.
 function tentarMover(eixo, sinal) {
