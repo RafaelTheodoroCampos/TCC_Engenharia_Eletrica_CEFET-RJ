@@ -1,0 +1,11 @@
+# Usado durante as epocas de treino: mesma base do dataset.yaml, mas com uma
+# amostra de 500 imagens de validacao (val_treino/) em vez das 2000 completas,
+# pra dar feedback rapido a cada epoca sem pagar o custo da validacao inteira.
+# Gerado por treinamento/scripts/criar_subset_validacao.py.
+# Depois do treino, avaliar o modelo final com o dataset.yaml completo (val/, 2000 imgs).
+path: C:/Users/rafae/OneDrive/Documentos/TCC/Projeto/TCC/TCC_Engenharia_Eletrica_CEFET-RJ/data/processado
+train: images/train
+val: images/val_treino
+
+names:
+  0: license_plate
