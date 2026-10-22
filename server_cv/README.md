@@ -22,6 +22,7 @@ peças que ainda serão desenvolvidas (ROI, OCR, lógica de controle):
 | Arquivo | O que é |
 |---|---|
 | `yolov5_placas_terceiros.py` (`DetectorYoloV5PlacasTerceiros`) | Modelo de placas **de terceiros** (`keremberke/yolov5n-license-plate`, Hugging Face) — não treinado por nós, usado pra validar o pipeline de ponta a ponta (câmera → detecção → bounding box) enquanto não existe um modelo próprio |
+| `yolo26n_placas_proprio.py` (`DetectorYolo26nPlacasProprio`) | **Modelo próprio, em uso no painel.** YOLO26n com fine-tuning na GPU do Kaggle (ver [`treinamento/`](../treinamento/)). Pesos em `models/<treino>/weights/best.pt` (não versionado). **v1** (`yolo26n_placas_kaggle`, só RodoSol-ALPR): mAP50-95 0,930 na validação do RodoSol, mas **nenhuma detecção** com a placa grande no quadro (no RodoSol a placa ocupa no máximo 13,5% da largura). **v2** (`yolo26n_placas_v2`, padrão atual, RodoSol + Open Images): mAP50 0,994 e mAP50-95 0,836 na validação combinada (3765 imgs), e na bancada detecta a placa de 11% a 90% da largura do quadro. ~5 FPS em CPU |
 
 Conforme o fine-tuning (ver [`treinamento/`](../treinamento/)) gerar um modelo próprio, ele entra
 aqui como um novo arquivo/classe nesta mesma pasta — o resto do sistema não precisa mudar, só

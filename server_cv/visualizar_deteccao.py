@@ -3,12 +3,12 @@ import cv2
 from . import config
 from .captura.video_stream import VideoStream
 from .descoberta_pi import resolver_host_do_pi
-from .roi.modelos.yolov5_placas_terceiros import DetectorYoloV5PlacasTerceiros
+from .roi.modelos.yolo26n_placas_proprio import DetectorYolo26nPlacasProprio
 
 
 def main():
     print("Carregando modelo de deteccao de placas...")
-    detector = DetectorYoloV5PlacasTerceiros()
+    detector = DetectorYolo26nPlacasProprio()
 
     host_pi = resolver_host_do_pi(config.PI_HOST, config.PI_PORT)
     base_url = f"http://{host_pi}:{config.PI_PORT}"

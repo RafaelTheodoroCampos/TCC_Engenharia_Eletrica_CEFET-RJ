@@ -4,7 +4,7 @@ from .. import config
 from ..captura.video_stream import VideoStream
 from ..descoberta_pi import resolver_host_do_pi
 from ..ptz.cliente_ptz import ClientePTZ
-from ..roi.modelos.yolov5_placas_terceiros import DetectorYoloV5PlacasTerceiros
+from ..roi.modelos.yolo26n_placas_proprio import DetectorYolo26nPlacasProprio
 from .deteccao_stream import iniciar_stream_anotado, gerar_mjpeg
 
 app = Flask(__name__)
@@ -17,7 +17,7 @@ cliente_ptz = ClientePTZ(_base_url_pi)
 _video_stream = VideoStream(f"{_base_url_pi}/video_feed")
 _video_stream.abrir()
 
-_detector = DetectorYoloV5PlacasTerceiros()
+_detector = DetectorYolo26nPlacasProprio()
 _saida_anotada = iniciar_stream_anotado(_video_stream, _detector)
 
 
