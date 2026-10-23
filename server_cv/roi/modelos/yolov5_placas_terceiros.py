@@ -1,29 +1,41 @@
+import contextlib
+
 import torch
 import yolov5
 
 from ..detector import DetectorROI
 from ..tipos import BoundingBox
 
-# checkpoint do yolov5 (formato antigo, modelo completo serializado via pickle) -
-# o torch>=2.6 mudou o padrao de torch.load para weights_only=True por seguranca,
-# o que quebra o carregamento desse formato legado. Fonte conhecida e confiavel
-# (Hugging Face, keremberke/yolov5n-license-plate), entao usamos weights_only=False
-# especificamente para esse carregamento.
-_torch_load_original = torch.load
+# Modelo de terceiros (Hugging Face, keremberke/yolov5n-license-plate), mantido
+# como referencia de comparacao com o modelo proprio.
 
 
-def _torch_load_permissivo(*args, **kwargs):
-    kwargs.setdefault("weights_only", False)
-    return _torch_load_original(*args, **kwargs)
+@contextlib.contextmanager
+def _torch_load_sem_weights_only():
+    """
+    O checkpoint do yolov5 e do formato antigo (modelo completo serializado via
+    pickle) e o torch>=2.6 mudou o padrao de torch.load para weights_only=True,
+    o que quebra o carregamento. Fonte conhecida e confiavel, entao liberamos
+    weights_only=False so durante o carregamento desse modelo.
+    """
+    torch_load_original = torch.load
 
+    def torch_load_permissivo(*args, **kwargs):
+        kwargs.setdefault("weights_only", False)
+        return torch_load_original(*args, **kwargs)
 
-torch.load = _torch_load_permissivo
+    torch.load = torch_load_permissivo
+    try:
+        yield
+    finally:
+        torch.load = torch_load_original
 
 
 class DetectorYoloV5PlacasTerceiros(DetectorROI):
 
     def __init__(self, confianca_minima=0.4):
-        self.modelo = yolov5.load("keremberke/yolov5n-license-plate")
+        with _torch_load_sem_weights_only():
+            self.modelo = yolov5.load("keremberke/yolov5n-license-plate")
         self.modelo.conf = confianca_minima
 
     def detectar(self, frame) -> list[BoundingBox]:

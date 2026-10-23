@@ -1,9 +1,0 @@
-# Aponta pro dataset ja convertido pro formato YOLO (ver treinamento/scripts/preparar_dataset.py).
-# Caminho absoluto porque o ultralytics resolve caminhos relativos contra um
-# datasets_dir global (nas configs do ultralytics), nao contra este arquivo.
-path: C:/Users/rafae/OneDrive/Documentos/TCC/Projeto/TCC/TCC_Engenharia_Eletrica_CEFET-RJ/data/processado
-train: images/train
-val: images/val
-
-names:
-  0: license_plate

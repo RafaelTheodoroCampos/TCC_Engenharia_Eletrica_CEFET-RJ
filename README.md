@@ -24,14 +24,16 @@ processamento de visão computacional roda nele. Toda a detecção/decisão roda
 
 ```
 .
-├── raspberry_pi/     # roda NO Pi: API Flask de controle do PTZ + streaming de vídeo
-├── server_cv/        # roda no servidor externo: captura, deteccão de ROI, controle do PTZ
-├── treinamento/       # pipeline de fine-tuning de um detector de placas proprio
-├── experimentos/       # tentativas ja avaliadas e descartadas, documentadas
-├── data/               # datasets (nao versionado - ver .gitignore)
-└── models/             # pesos treinados (nao versionado - ver .gitignore)
+├── raspberry_pi/      # roda NO Pi: API Flask de controle do PTZ + streaming de vídeo
+├── server_cv/         # roda no PC: captura, detecção da placa, cliente PTZ e painel web
+├── treinamento/       # preparação dos datasets e fine-tuning do detector (GPU do Kaggle)
+├── experimentos/      # tentativas avaliadas e descartadas, documentadas
+├── data/              # datasets (fora do git)
+├── models/            # pesos treinados (fora do git)
+└── iniciar_painel.bat # sobe o painel do servidor e abre o navegador
 ```
 
-Cada pasta tem seu próprio `README.md` com detalhes de setup e execução — comece por
+Cada pasta tem seu próprio `README.md` com detalhes de setup e execução. Comece por
 [`raspberry_pi/README.md`](raspberry_pi/README.md) e [`server_cv/README.md`](server_cv/README.md)
-pra entender as duas metades do sistema.
+para entender as duas metades do sistema, e por [`treinamento/README.md`](treinamento/README.md)
+para o detector de placas.

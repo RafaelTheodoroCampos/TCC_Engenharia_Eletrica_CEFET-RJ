@@ -8,42 +8,23 @@ class ClientePTZ:
         self.timeout = timeout
 
     def mover_base(self, angulo):
-        resposta = requests.post(
-            f"{self.base_url}/base",
-            json={"angulo": angulo},
-            timeout=self.timeout,
-        )
-        resposta.raise_for_status()
-        return resposta.json()
+        return self._post("/base", {"angulo": angulo})
 
     def mover_base_relativo(self, delta):
-        resposta = requests.post(
-            f"{self.base_url}/base/relativo",
-            json={"delta": delta},
-            timeout=self.timeout,
-        )
-        resposta.raise_for_status()
-        return resposta.json()
+        return self._post("/base/relativo", {"delta": delta})
 
     def mover_topo(self, angulo):
-        resposta = requests.post(
-            f"{self.base_url}/topo",
-            json={"angulo": angulo},
-            timeout=self.timeout,
-        )
-        resposta.raise_for_status()
-        return resposta.json()
+        return self._post("/topo", {"angulo": angulo})
 
     def mover_topo_relativo(self, delta):
-        resposta = requests.post(
-            f"{self.base_url}/topo/relativo",
-            json={"delta": delta},
-            timeout=self.timeout,
-        )
-        resposta.raise_for_status()
-        return resposta.json()
+        return self._post("/topo/relativo", {"delta": delta})
 
     def status(self):
         resposta = requests.get(f"{self.base_url}/status", timeout=self.timeout)
+        resposta.raise_for_status()
+        return resposta.json()
+
+    def _post(self, rota, dados):
+        resposta = requests.post(f"{self.base_url}{rota}", json=dados, timeout=self.timeout)
         resposta.raise_for_status()
         return resposta.json()

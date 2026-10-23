@@ -5,13 +5,11 @@ from pathlib import Path
 from PIL import Image
 
 DIR_DATA = Path(__file__).resolve().parent.parent.parent / "data"
-DIR_BRUTOS = DIR_DATA / "brutos"
 DIR_PROCESSADO = DIR_DATA / "processado"
 
 # RodoSol-ALPR divide oficialmente em training/testing/validation (split.txt).
-# So usamos training -> train e validation -> val; "testing" fica de fora do
-# fine-tuning (nao ha etapa de avaliacao formal no projeto ainda, e isso
-# corta o volume de trabalho pela metade, relevante pra treinar em CPU).
+# So usamos training -> train e validation -> val; "testing" fica de fora,
+# reservado para uma avaliacao final separada do treino.
 MAPA_DIVISAO = {"training": "train", "validation": "val"}
 
 PASTAS_IMAGENS = ("cars-br", "cars-me")
@@ -21,7 +19,6 @@ def garantir_estrutura_pastas():
     for divisao in ("train", "val"):
         (DIR_PROCESSADO / "images" / divisao).mkdir(parents=True, exist_ok=True)
         (DIR_PROCESSADO / "labels" / divisao).mkdir(parents=True, exist_ok=True)
-    DIR_BRUTOS.mkdir(parents=True, exist_ok=True)
 
 
 def _ler_split_oficial(dir_dataset: Path) -> dict[str, str]:
@@ -117,8 +114,8 @@ if __name__ == "__main__":
     parser.add_argument(
         "--origem",
         type=Path,
-        default=DIR_BRUTOS,
-        help="Pasta raiz do RodoSol-ALPR como baixado (contem images/, split.txt)",
+        required=True,
+        help="Pasta raiz do RodoSol-ALPR extraido (contem images/ e split.txt)",
     )
     args = parser.parse_args()
 

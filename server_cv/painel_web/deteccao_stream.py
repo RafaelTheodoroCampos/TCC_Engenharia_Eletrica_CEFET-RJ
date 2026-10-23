@@ -3,7 +3,7 @@ import time
 
 import cv2
 
-from ..visualizacao import montar_frame_apresentavel
+from .visualizacao import montar_frame_apresentavel
 
 
 class _SaidaAnotada:

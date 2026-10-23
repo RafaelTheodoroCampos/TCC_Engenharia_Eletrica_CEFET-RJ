@@ -5,15 +5,15 @@ Roda no PC (não no Raspberry Pi). O Pi fica só com o controle de servo e o str
 
 ## Estrutura
 
-Nesta fase, só duas partes têm implementação de verdade; o resto é interface/esqueleto para as
-peças que ainda serão desenvolvidas (ROI, OCR, lógica de controle):
+Captura, PTZ, detecção e painel já funcionam; OCR e controle automático ainda são só
+interface/esqueleto para as próximas etapas:
 
 | Pasta | Status | O que é |
 |---|---|---|
 | `captura/` | **Funcional** | `VideoStream` — conecta no `/video_feed` do Pi e gera frames (leitura numa thread própria, ver nota de latência abaixo) |
 | `ptz/` | **Funcional** | `ClientePTZ` — wrapper dos endpoints existentes do Pi (`/base`, `/topo`, `/status`, etc.) |
-| `descoberta_pi.py` | **Funcional** | `resolver_host_do_pi` — tenta o `PI_HOST` do `.env`; se não responder, varre a rede local procurando a porta do Flask do Pi. O IP do Pi é dinâmico (DHCP), então `painel_web`/`visualizar_deteccao.py` nunca ficam presos a um IP desatualizado |
-| `roi/` | **Parcialmente funcional** | `detector.py` (ABC `DetectorROI`) + `tipos.py` (`BoundingBox`) — o contrato. `modelos/` guarda as implementações concretas, uma por arquivo |
+| `descoberta_pi.py` | **Funcional** | `resolver_host_do_pi` — tenta o `PI_HOST` do `.env`; se não responder, varre a rede local procurando a porta do Flask do Pi. O IP do Pi é dinâmico (DHCP), então o painel nunca fica preso a um IP desatualizado |
+| `roi/` | **Funcional** | `detector.py` (ABC `DetectorROI`) + `tipos.py` (`BoundingBox`) — o contrato. `modelos/` guarda as implementações concretas, uma por arquivo |
 | `ocr/` | Interface | `LeitorPlaca` (ABC) — contrato para a futura leitura da placa recortada |
 | `controle/` | Esqueleto | `LoopControle` — orquestra captura → detecção → decisão, com as dependências injetadas; a decisão em si (`_decidir_e_agir`) ainda não está implementada |
 
@@ -21,30 +21,22 @@ peças que ainda serão desenvolvidas (ROI, OCR, lógica de controle):
 
 | Arquivo | O que é |
 |---|---|
-| `yolov5_placas_terceiros.py` (`DetectorYoloV5PlacasTerceiros`) | Modelo de placas **de terceiros** (`keremberke/yolov5n-license-plate`, Hugging Face) — não treinado por nós, usado pra validar o pipeline de ponta a ponta (câmera → detecção → bounding box) enquanto não existe um modelo próprio |
+| `yolov5_placas_terceiros.py` (`DetectorYoloV5PlacasTerceiros`) | Modelo de placas **de terceiros** (`keremberke/yolov5n-license-plate`, Hugging Face). Foi o primeiro detector do pipeline; hoje fica como referência de comparação com o modelo próprio |
 | `yolo26n_placas_proprio.py` (`DetectorYolo26nPlacasProprio`) | **Modelo próprio, em uso no painel.** YOLO26n com fine-tuning na GPU do Kaggle (ver [`treinamento/`](../treinamento/)). Pesos em `models/<treino>/weights/best.pt` (não versionado). **v1** (`yolo26n_placas_kaggle`, só RodoSol-ALPR): mAP50-95 0,930 na validação do RodoSol, mas **nenhuma detecção** com a placa grande no quadro (no RodoSol a placa ocupa no máximo 13,5% da largura). **v2** (`yolo26n_placas_v2`, padrão atual, RodoSol + Open Images): mAP50 0,994 e mAP50-95 0,836 na validação combinada (3765 imgs), e na bancada detecta a placa de 11% a 90% da largura do quadro. ~5 FPS em CPU |
 
-Conforme o fine-tuning (ver [`treinamento/`](../treinamento/)) gerar um modelo próprio, ele entra
-aqui como um novo arquivo/classe nesta mesma pasta — o resto do sistema não precisa mudar, só
-qual implementação de `DetectorROI` é injetada em `painel_web/app.py`.
+Trocar de detector não exige mudar o resto do sistema, só a implementação de `DetectorROI`
+injetada em `painel_web/app.py`.
 
 ### `painel_web/` — painel de operação (apresentação)
 
-Aplicação Flask própria do servidor, na porta 5001 — **é o painel real de uso/demonstração**,
-substitui a antiga janela OpenCV (`visualizar_deteccao.py`, que ainda existe mas não recebe mais
-polimento). Reaproveita o mesmo template visual do Pi (Bootstrap, D-pad, log de comandos):
+Aplicação Flask própria do servidor, na porta 5001, usada para operar e demonstrar o sistema
+(Bootstrap, D-pad, log de comandos):
 
 - `/video_feed`: processa o stream do Pi (detecção + overlay via `visualizacao.py` — cabeçalho,
   status "buscando/placa detectada", FPS, recorte ampliado da placa) e serve o resultado anotado.
 - `/base`, `/topo`, `/base/relativo`, `/topo/relativo`, `/status`: repassam pro Pi via
   `ClientePTZ` — o navegador fala só com o servidor.
 
-Rodar: `python -m server_cv.painel_web.app`, depois abrir `http://localhost:5001`.
-
-### `visualizar_deteccao.py` — janela OpenCV (dev only)
-
-Ferramenta de debug rápida sem precisar de navegador. `python -m server_cv.visualizar_deteccao`
-abre uma janela ao vivo com a bounding box desenhada sobre o stream do Pi.
 
 ## Setup
 
@@ -66,10 +58,8 @@ imports relativos entre si:
 python -m server_cv.painel_web.app
 ```
 
-Abre o painel de operação em `http://localhost:5001` — é a forma principal de rodar/demonstrar
-o sistema. `LoopControle` (controle automático, sem operador) ainda não está implementado —
-isso só faz sentido quando existir uma implementação real de `DetectorROI` mais robusta e de
-`LeitorPlaca` para injetar nele.
+Abre o painel de operação em `http://localhost:5001`. No Windows, `iniciar_painel.bat` (na raiz do
+repositório) faz o mesmo e abre o navegador quando o servidor estiver pronto.
 
 ## Testar as partes isoladamente
 
@@ -94,14 +84,14 @@ print(ptz.status())  # confirma que o angulo mudou
 1. **`ModuleNotFoundError: No module named 'pkg_resources'`** — o `yolov5` (pacote antigo, não
    mantido ativamente) ainda depende de `pkg_resources`, removido do `setuptools` a partir da
    versão 81. Por isso o pin `setuptools<81` no `requirements.txt`.
-2. **`cv2.imshow` falha com "function is not implemented"** — a `ultralytics` (dependência do
-   `yolov5`) traz `opencv-python-headless` junto, que não tem suporte a GUI. Como os dois pacotes
-   instalam no mesmo diretório `cv2`, um acaba sobrescrevendo o outro. Se isso voltar a acontecer:
+2. **`opencv-python` sobrescrito pelo `opencv-python-headless`** — a `ultralytics` traz a versão
+   headless junto, e os dois pacotes instalam no mesmo diretório `cv2`. Se aparecer erro de
+   "function is not implemented" no OpenCV:
    `pip uninstall opencv-python-headless opencv-python -y && pip install opencv-python`.
 3. **`torch.load` falha com `WeightsUnpickler error`** — o checkpoint do `yolov5n-license-plate`
    é do formato antigo (modelo inteiro serializado via pickle); o PyTorch 2.6+ mudou o padrão de
    `torch.load` para `weights_only=True` por segurança. `roi/modelos/yolov5_placas_terceiros.py`
-   faz um patch local de `torch.load` forçando `weights_only=False` só para esse carregamento —
+   troca o `torch.load` por uma versão com `weights_only=False` só durante esse carregamento —
    aceitável por ser um checkpoint de origem conhecida (Hugging Face, modelo público e
    documentado), mas **não generalizar esse patch pra outros carregamentos** sem avaliar a origem
    do arquivo.
@@ -118,11 +108,9 @@ print(ptz.status())  # confirma que o angulo mudou
    força `cap.release()` de fora pra destravar a leitura, e a reconexão usa backoff exponencial
    (2s → 4s → ... até um teto de 30s) pra nunca martelar o Pi com tentativas continuas.
 
-## Próximos passos (fora do escopo desta estrutura)
+## Próximos passos
 
-- Treinar um modelo de placas próprio (o `DetectorYoloV5PlacasTerceiros` atual usa pesos de
-  terceiros, suficiente para validar o pipeline, mas não é uma contribuição do TCC).
 - Implementar uma classe concreta de `LeitorPlaca` (OCR).
 - Implementar a lógica de `LoopControle._decidir_e_agir`: a partir das detecções, calcular o
-  ajuste de pan/tilt (via `ClientePTZ`) para centralizar a placa, e acionar o OCR quando bem
-  enquadrada.
+  ajuste de pan/tilt (via `ClientePTZ`) para centralizar a placa e acionar o OCR quando ela
+  estiver bem enquadrada.
