@@ -29,6 +29,8 @@ processamento de visão computacional roda nele. Toda a detecção/decisão roda
 ├── treinamento/       # preparação dos datasets e fine-tuning do detector (GPU do Kaggle)
 ├── experimentos/      # tentativas avaliadas e descartadas, documentadas
 ├── data/              # datasets (fora do git)
+├── avaliacao/         # validação dos detectores e do OCR (tabelas e figuras do TCC)
+├── tests/             # testes automáticos do servidor (rodam sem o Pi)
 ├── models/            # pesos treinados (fora do git)
 └── iniciar_painel.bat # sobe o painel do servidor e abre o navegador
 ```
