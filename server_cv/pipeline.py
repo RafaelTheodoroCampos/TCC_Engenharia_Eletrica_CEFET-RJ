@@ -1,0 +1,61 @@
+import threading
+import time
+
+import cv2
+
+from .reconhecimento import LeituraPlaca, ReconhecedorPlaca
+from .visualizacao import montar_frame_apresentavel
+
+
+class PipelinePlacas:
+    """
+    Loop unico de processamento: captura -> deteccao -> OCR -> desenho.
+
+    Roda numa thread propria e publica o resultado do quadro mais recente
+    (leitura e quadro anotado em JPEG). Painel web, API, controle do PTZ e
+    envio ao CLP sao so consumidores: nenhum deles roda outro detector.
+    """
+
+    def __init__(self, video_stream, reconhecedor: ReconhecedorPlaca):
+        self.video_stream = video_stream
+        self.reconhecedor = reconhecedor
+        self._ultima_leitura = None
+        self._quadro_jpeg = None
+        self._novo_quadro = threading.Condition()
+
+    def iniciar(self):
+        threading.Thread(target=self._loop, daemon=True).start()
+        return self
+
+    @property
+    def ultima_leitura(self) -> LeituraPlaca | None:
+        with self._novo_quadro:
+            return self._ultima_leitura
+
+    def quadros_anotados(self):
+        """Gera cada novo quadro anotado (JPEG) assim que fica pronto."""
+        while True:
+            with self._novo_quadro:
+                self._novo_quadro.wait()
+                quadro = self._quadro_jpeg
+            yield quadro
+
+    def _loop(self):
+        fps_suavizado = None
+        tempo_anterior = time.time()
+
+        for frame in self.video_stream.frames():
+            # Antes de desenhar: o recorte da placa nao pode sair com o overlay por cima.
+            boxes, leitura = self.reconhecedor.processar(frame)
+
+            agora = time.time()
+            fps_instantaneo = 1 / max(agora - tempo_anterior, 1e-6)
+            tempo_anterior = agora
+            fps_suavizado = fps_instantaneo if fps_suavizado is None else fps_suavizado * 0.9 + fps_instantaneo * 0.1
+
+            ok, buffer = cv2.imencode(".jpg", montar_frame_apresentavel(frame, boxes, leitura, fps_suavizado))
+            with self._novo_quadro:
+                self._ultima_leitura = leitura
+                if ok:
+                    self._quadro_jpeg = buffer.tobytes()
+                self._novo_quadro.notify_all()

@@ -1,0 +1,223 @@
+/* Estilo do painel HarpiLogix (templates/index.html) */
+
+:root {
+  --bg: #eef1f4;
+  --painel: #ffffff;
+  --painel-2: #f3f5f7;
+  --borda: #dde2e8;
+  --accent: #3672a0;
+  --accent-dim: #285678;
+  --texto: #1f2530;
+  --texto-sec: #667085;
+  --ok: #16a34a;
+  --err: #dc2626;
+}
+
+body {
+  background: var(--bg);
+  color: var(--texto);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.card {
+  background: var(--painel);
+  border-color: var(--borda);
+  border-radius: 8px;
+}
+
+.card-header {
+  background: transparent;
+  border-bottom: 1px solid var(--borda);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--texto-sec);
+}
+
+.link-docs {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.link-docs:hover { text-decoration: underline; }
+
+header.card {
+  border-top: 3px solid var(--accent);
+}
+
+.badge-industrial {
+  background: var(--painel-2);
+  border: 1px solid var(--borda);
+  font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--texto-sec);
+}
+
+.badge-industrial strong {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* Setpoint de passo no mesmo padrao dos badges de Base/Topo, com o valor editavel */
+.badge-passo {
+  cursor: text;
+  margin: 0;
+}
+
+.badge-passo input {
+  width: 3ch;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  -moz-appearance: textfield;
+}
+
+.badge-passo input::-webkit-inner-spin-button,
+.badge-passo input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.badge-passo input:focus {
+  outline: none;
+  background: var(--borda);
+}
+
+.video-container {
+  position: relative;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #000;
+  line-height: 0;
+}
+
+.video-container img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.painel-controle-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  height: 100%;
+}
+
+.dpad {
+  display: grid;
+  grid-template-columns: 72px 72px 72px;
+  grid-template-rows: 72px 72px 72px;
+  gap: 10px;
+  justify-content: center;
+}
+
+.dpad button {
+  font-size: 28px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--painel-2);
+  color: var(--texto);
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.12s ease, transform 0.06s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.dpad button:hover { border-color: var(--accent-dim); }
+
+.dpad button:active {
+  background: var(--accent-dim);
+  border-color: var(--accent-dim);
+  color: #fff;
+  transform: scale(0.96);
+}
+
+.dpad button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.dpad button:disabled:hover { border-color: var(--borda); }
+
+.up { grid-column: 2; grid-row: 1; }
+.left { grid-column: 1; grid-row: 2; }
+.center {
+  grid-column: 2; grid-row: 2;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.5px;
+  background: var(--bg);
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  color: var(--texto-sec);
+}
+.right { grid-column: 3; grid-row: 2; }
+.down { grid-column: 2; grid-row: 3; }
+
+.log-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 260px;
+}
+
+/* height 0 + flex 1: o log ocupa so a altura que sobra no card e rola por
+   dentro, sem esticar a linha. Quem define a altura da linha e o video. */
+.log {
+  flex: 1 1 0;
+  height: 0;
+  overflow-y: auto;
+  background: var(--painel-2);
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+  font-size: 12.5px;
+}
+
+/* Ultima placa lida, desenhada como uma placa Mercosul (acima do D-pad) */
+.placa-mercosul {
+  width: 100%;
+  max-width: 280px;
+  border: 3px solid var(--texto);
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+  text-align: center;
+  transition: opacity 0.2s;
+}
+
+.placa-mercosul .faixa {
+  background: #1e4fa3;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  padding: 2px 0;
+}
+
+.placa-mercosul .texto {
+  font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+  font-size: 38px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  line-height: 1.2;
+  padding: 2px 10px;
+  color: var(--texto);
+}
+
+/* Placa fora do quadro: continua a ultima leitura, esmaecida */
+.placa-mercosul.antiga { opacity: 0.4; }
+
+.log div { margin-bottom: 3px; }
+.log .cmd { color: var(--accent); }
+.log .ok { color: var(--ok); }
+.log .err { color: var(--err); }

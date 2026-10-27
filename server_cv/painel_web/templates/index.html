@@ -4,230 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HarpiLogix &middot; Leitura de Placas</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
-<style>
-  :root {
-    --bg: #eef1f4;
-    --painel: #ffffff;
-    --painel-2: #f3f5f7;
-    --borda: #dde2e8;
-    --accent: #3672a0;
-    --accent-dim: #285678;
-    --texto: #1f2530;
-    --texto-sec: #667085;
-    --ok: #16a34a;
-    --err: #dc2626;
-  }
-
-  body {
-    background: var(--bg);
-    color: var(--texto);
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-  }
-
-  .card {
-    background: var(--painel);
-    border-color: var(--borda);
-    border-radius: 8px;
-  }
-
-  .card-header {
-    background: transparent;
-    border-bottom: 1px solid var(--borda);
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    color: var(--texto-sec);
-  }
-
-  .link-docs {
-    color: var(--accent);
-    text-decoration: none;
-    font-weight: 600;
-  }
-
-  .link-docs:hover { text-decoration: underline; }
-
-  header.card {
-    border-top: 3px solid var(--accent);
-  }
-
-  .badge-industrial {
-    background: var(--painel-2);
-    border: 1px solid var(--borda);
-    font-family: "SFMono-Regular", Consolas, Menlo, monospace;
-    font-weight: 400;
-    font-size: 13px;
-    color: var(--texto-sec);
-  }
-
-  .badge-industrial strong {
-    color: var(--accent);
-    font-weight: 600;
-  }
-
-  /* Setpoint de passo no mesmo padrao dos badges de Base/Topo, com o valor editavel */
-  .badge-passo {
-    cursor: text;
-    margin: 0;
-  }
-
-  .badge-passo input {
-    width: 3ch;
-    padding: 0;
-    border: none;
-    border-radius: 3px;
-    background: transparent;
-    color: var(--accent);
-    font: inherit;
-    font-weight: 600;
-    text-align: center;
-    -moz-appearance: textfield;
-  }
-
-  .badge-passo input::-webkit-inner-spin-button,
-  .badge-passo input::-webkit-outer-spin-button {
-    -webkit-appearance: none;
-    margin: 0;
-  }
-
-  .badge-passo input:focus {
-    outline: none;
-    background: var(--borda);
-  }
-
-  .video-container {
-    position: relative;
-    border-radius: 6px;
-    overflow: hidden;
-    background: #000;
-    line-height: 0;
-  }
-
-  .video-container img {
-    display: block;
-    width: 100%;
-    height: auto;
-  }
-
-  .painel-controle-body {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-evenly;
-    height: 100%;
-  }
-
-  .dpad {
-    display: grid;
-    grid-template-columns: 72px 72px 72px;
-    grid-template-rows: 72px 72px 72px;
-    gap: 10px;
-    justify-content: center;
-  }
-
-  .dpad button {
-    font-size: 28px;
-    border: 1px solid var(--borda);
-    border-radius: 6px;
-    background: var(--painel-2);
-    color: var(--texto);
-    cursor: pointer;
-    user-select: none;
-    transition: background 0.12s ease, transform 0.06s ease, border-color 0.12s ease, color 0.12s ease;
-  }
-
-  .dpad button:hover { border-color: var(--accent-dim); }
-
-  .dpad button:active {
-    background: var(--accent-dim);
-    border-color: var(--accent-dim);
-    color: #fff;
-    transform: scale(0.96);
-  }
-
-  .dpad button:disabled {
-    opacity: 0.35;
-    cursor: not-allowed;
-  }
-
-  .dpad button:disabled:hover { border-color: var(--borda); }
-
-  .up { grid-column: 2; grid-row: 1; }
-  .left { grid-column: 1; grid-row: 2; }
-  .center {
-    grid-column: 2; grid-row: 2;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 11px; font-weight: 600; letter-spacing: 0.5px;
-    background: var(--bg);
-    border: 1px solid var(--borda);
-    border-radius: 6px;
-    color: var(--texto-sec);
-  }
-  .right { grid-column: 3; grid-row: 2; }
-  .down { grid-column: 2; grid-row: 3; }
-
-  .log-body {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    min-height: 260px;
-  }
-
-  /* height 0 + flex 1: o log ocupa so a altura que sobra no card e rola por
-     dentro, sem esticar a linha. Quem define a altura da linha e o video. */
-  .log {
-    flex: 1 1 0;
-    height: 0;
-    overflow-y: auto;
-    background: var(--painel-2);
-    border: 1px solid var(--borda);
-    border-radius: 6px;
-    padding: 10px 12px;
-    font-family: "SFMono-Regular", Consolas, Menlo, monospace;
-    font-size: 12.5px;
-  }
-
-  /* Ultima placa lida, desenhada como uma placa Mercosul (acima do D-pad) */
-  .placa-mercosul {
-    width: 100%;
-    max-width: 280px;
-    border: 3px solid var(--texto);
-    border-radius: 8px;
-    background: #fff;
-    overflow: hidden;
-    text-align: center;
-    transition: opacity 0.2s;
-  }
-
-  .placa-mercosul .faixa {
-    background: #1e4fa3;
-    color: #fff;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 3px;
-    padding: 2px 0;
-  }
-
-  .placa-mercosul .texto {
-    font-family: "SFMono-Regular", Consolas, Menlo, monospace;
-    font-size: 38px;
-    font-weight: 700;
-    letter-spacing: 4px;
-    line-height: 1.2;
-    padding: 2px 10px;
-    color: var(--texto);
-  }
-
-  /* Placa fora do quadro: continua a ultima leitura, esmaecida */
-  .placa-mercosul.antiga { opacity: 0.4; }
-
-  .log div { margin-bottom: 3px; }
-  .log .cmd { color: var(--accent); }
-  .log .ok { color: var(--ok); }
-  .log .err { color: var(--err); }
-</style>
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/painel.css') }}">
 </head>
 <body>
 
@@ -236,14 +14,12 @@
   <header class="card flex-row flex-wrap align-items-center justify-content-between gap-3 px-4 py-3 mb-3">
     <div>
       <h1 class="h4 fw-bold mb-1">HarpiLogix</h1>
-      <p class="mb-0 small text-secondary">Leitura automática de placas de carretas &middot; <a href="/docs" target="_blank" class="link-docs">Documentação da API</a></p>
+      <p class="mb-0 small text-secondary">Leitura automática de placas de carretas &middot; <a href="{{ url_for('paginas.docs') }}" target="_blank" class="link-docs">Documentação da API</a></p>
     </div>
-    <div class="d-flex align-items-center gap-3 flex-wrap">
-      <div class="d-flex gap-2">
-        <label class="badge-industrial badge-passo px-3 py-2 rounded-2" for="step" title="Setpoint de passo do D-pad (1 a 45°)">Passo: <input id="step" type="number" value="5" min="1" max="45">&deg;</label>
-        <span class="badge-industrial px-3 py-2 rounded-2">Base: <strong id="base-atual">--</strong>&deg;</span>
-        <span class="badge-industrial px-3 py-2 rounded-2">Topo: <strong id="topo-atual">--</strong>&deg;</span>
-      </div>
+    <div class="d-flex gap-2">
+      <label class="badge-industrial badge-passo px-3 py-2 rounded-2" for="passo" title="Setpoint de passo do D-pad (1 a 45°)">Passo: <input id="passo" type="number" value="5" min="1" max="45">&deg;</label>
+      <span class="badge-industrial px-3 py-2 rounded-2">Base: <strong id="base-atual">--</strong>&deg;</span>
+      <span class="badge-industrial px-3 py-2 rounded-2">Topo: <strong id="topo-atual">--</strong>&deg;</span>
     </div>
   </header>
 
@@ -254,7 +30,7 @@
         <div class="card-header">Câmera PTZ</div>
         <div class="card-body">
           <div class="video-container">
-            <img src="/video_feed" alt="Câmera com detecção ao vivo">
+            <img src="{{ url_for('deteccao.video_feed') }}" alt="Câmera com detecção ao vivo">
           </div>
         </div>
       </div>
@@ -269,11 +45,11 @@
             <div class="texto" id="placa-texto">&mdash;&mdash;&mdash;</div>
           </div>
           <div class="dpad">
-            <button class="up">&#8593;</button>
-            <button class="left">&#8592;</button>
+            <button class="up" aria-label="Topo para cima">&#8593;</button>
+            <button class="left" aria-label="Base para a esquerda">&#8592;</button>
             <div class="center">PTZ</div>
-            <button class="right">&#8594;</button>
-            <button class="down">&#8595;</button>
+            <button class="right" aria-label="Base para a direita">&#8594;</button>
+            <button class="down" aria-label="Topo para baixo">&#8595;</button>
           </div>
         </div>
       </div>
@@ -292,176 +68,6 @@
 
 </div>
 
-<script>
-const logEl = document.getElementById("log");
-const baseAtualEl = document.getElementById("base-atual");
-const topoAtualEl = document.getElementById("topo-atual");
-const stepEl = document.getElementById("step");
-
-const botaoEsquerda = document.querySelector(".left");
-const botaoDireita = document.querySelector(".right");
-const botaoCima = document.querySelector(".up");
-const botaoBaixo = document.querySelector(".down");
-
-// Precisam bater com o clamp de mover_base/mover_topo em servo_controller.py (no Pi).
-const LIMITE_MIN = 0;
-const LIMITE_MAX = 180;
-
-// Última posição conhecida de cada eixo, usada tanto para desabilitar os
-// botões quanto para bloquear o atalho de teclado no limite.
-const posicaoAtual = { base: null, topo: null };
-const posicaoAlvo = { base: null, topo: null };
-
-// Enquanto travado[eixo] for true, esse eixo não aceita novo comando - fica
-// esperando o loop do Pi (controlador() em servo_controller.py) terminar de
-// rampar até o alvo, pra não sobrepor movimentos.
-const travado = { base: false, topo: false };
-let pollRapido = null;
-
-function log(msg, cls) {
-  const div = document.createElement("div");
-  if (cls) div.className = cls;
-  const hora = new Date().toLocaleTimeString();
-  div.textContent = `[${hora}] ${msg}`;
-  logEl.appendChild(div);
-  logEl.scrollTop = logEl.scrollHeight;
-}
-
-function atualizarEstadoBotoes() {
-  botaoEsquerda.disabled = travado.base || posicaoAtual.base <= LIMITE_MIN;
-  botaoDireita.disabled = travado.base || posicaoAtual.base >= LIMITE_MAX;
-  botaoCima.disabled = travado.topo || posicaoAtual.topo <= LIMITE_MIN;
-  botaoBaixo.disabled = travado.topo || posicaoAtual.topo >= LIMITE_MAX;
-}
-
-// Enquanto algum eixo estiver travado, consulta /status com mais frequência
-// (a cada 150ms) só pra detectar rápido quando o movimento terminou; se
-// nada estiver travado, o setInterval normal de 1s já basta.
-function garantirPollRapido() {
-  if (pollRapido) return;
-  pollRapido = setInterval(async () => {
-    await atualizarStatus();
-    if (!travado.base && !travado.topo) {
-      clearInterval(pollRapido);
-      pollRapido = null;
-    }
-  }, 150);
-}
-
-async function atualizarStatus() {
-  try {
-    const resp = await fetch("/status");
-    const dados = await resp.json();
-    baseAtualEl.textContent = dados.base.atual;
-    topoAtualEl.textContent = dados.topo.atual;
-    posicaoAtual.base = dados.base.atual;
-    posicaoAtual.topo = dados.topo.atual;
-    posicaoAlvo.base = dados.base.alvo;
-    posicaoAlvo.topo = dados.topo.alvo;
-
-    if (travado.base && posicaoAtual.base === posicaoAlvo.base) travado.base = false;
-    if (travado.topo && posicaoAtual.topo === posicaoAlvo.topo) travado.topo = false;
-
-    atualizarEstadoBotoes();
-  } catch (e) {
-    log("Falha ao consultar /status: " + e, "err");
-  }
-}
-
-async function mover(eixo, delta) {
-  const url = `/${eixo}/relativo`;
-  log(`Enviando POST ${url} delta=${delta}`, "cmd");
-  try {
-    const resp = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ delta })
-    });
-    const dados = await resp.json();
-    if (dados.ok) {
-      log(`OK: ${eixo} movido ${delta > 0 ? "+" : ""}${delta}°`, "ok");
-    } else {
-      log(`Erro: ${dados.erro}`, "err");
-    }
-  } catch (e) {
-    log("Falha na requisição: " + e, "err");
-  }
-  atualizarStatus();
-}
-
-function step() {
-  return parseInt(stepEl.value, 10) || 5;
-}
-
-// Um único POST por gesto com o delta total: o Pi já tem um loop interno
-// (controlador() em servo_controller.py, STEP=1 a cada UPDATE_TIME=0.01s)
-// que rampa a posição atual até o alvo, então a suavização acontece no
-// Pi - nao faz sentido fatiar isso em varias chamadas HTTP daqui.
-// Enquanto esse loop não termina (eixo travado), nem clique nem tecla
-// disparam um novo comando - evita sobrepor movimentos no mesmo eixo.
-function tentarMover(eixo, sinal) {
-  if (travado[eixo]) return;
-
-  const noLimite = sinal < 0
-    ? posicaoAtual[eixo] <= LIMITE_MIN
-    : posicaoAtual[eixo] >= LIMITE_MAX;
-  if (noLimite) return;
-
-  travado[eixo] = true;
-  atualizarEstadoBotoes();
-  garantirPollRapido();
-  mover(eixo, sinal * step());
-}
-
-function configurarBotao(el, eixo, sinal) {
-  el.addEventListener("click", (ev) => {
-    ev.preventDefault();
-    tentarMover(eixo, sinal);
-  });
-}
-
-configurarBotao(botaoEsquerda, "base", -1);
-configurarBotao(botaoDireita, "base", 1);
-configurarBotao(botaoCima, "topo", -1);
-configurarBotao(botaoBaixo, "topo", 1);
-
-document.addEventListener("keydown", (ev) => {
-  const mapa = {
-    ArrowLeft: ["base", -1],
-    ArrowRight: ["base", 1],
-    ArrowUp: ["topo", -1],
-    ArrowDown: ["topo", 1]
-  };
-  if (mapa[ev.key] && !ev.repeat) {
-    const [eixo, sinal] = mapa[ev.key];
-    tentarMover(eixo, sinal);
-  }
-});
-
-atualizarStatus();
-setInterval(atualizarStatus, 1000);
-
-// Última placa lida, acima do D-pad, alimentada por GET /deteccao (sem o recorte, que é pesado).
-// Quando a câmera deixa de ver a placa, a última leitura continua visível, esmaecida.
-const placaCaixaEl = document.getElementById("placa-caixa");
-const placaTextoEl = document.getElementById("placa-texto");
-
-async function atualizarPlaca() {
-  try {
-    const resp = await fetch("/deteccao?recorte=false");
-    if (!resp.ok) return;
-    const leitura = await resp.json();
-    const lida = leitura.placa_detectada && leitura.texto;
-    if (lida) placaTextoEl.textContent = leitura.texto;
-    placaCaixaEl.classList.toggle("antiga", !lida);
-  } catch (e) {
-    placaCaixaEl.classList.add("antiga");
-  }
-}
-
-atualizarPlaca();
-setInterval(atualizarPlaca, 500);
-</script>
-
+<script type="module" src="{{ url_for('static', filename='js/painel.js') }}"></script>
 </body>
 </html>

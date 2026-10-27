@@ -15,12 +15,14 @@ info:
       enviados a ele são repassados ao Pi.
 
     Os endpoints de movimento e de status têm o **mesmo contrato** nos dois servidores; os de
-    detecção só existem no servidor de visão computacional.
+    detecção só existem no servidor de visão computacional. Esta documentação descreve o
+    servidor de visão computacional; o Pi responde as mesmas rotas de movimento em
+    `http://<ip-do-pi>:5000` (IP dinâmico, por DHCP).
+
+    Erros vêm sempre em JSON: `{"ok": false, "erro": "..."}`.
 servers:
-  - url: http://127.0.0.1:5001
-    description: Servidor de visão computacional (PC)
-  - url: http://192.168.1.240:5000
-    description: Raspberry Pi (só movimentação, status e vídeo). O IP é dinâmico (DHCP).
+  - url: /
+    description: Servidor que entregou esta página
 tags:
   - name: Movimentação
     description: Comandos para os servos do PTZ. Executados pelo Raspberry Pi.
@@ -44,6 +46,7 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/ComandoAceito' }
         '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '502': { $ref: '#/components/responses/PiIndisponivel' }
 
   /base/relativo:
     post:
@@ -58,6 +61,7 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/ComandoAceito' }
         '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '502': { $ref: '#/components/responses/PiIndisponivel' }
 
   /topo:
     post:
@@ -72,6 +76,7 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/ComandoAceito' }
         '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '502': { $ref: '#/components/responses/PiIndisponivel' }
 
   /topo/relativo:
     post:
@@ -86,6 +91,7 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/ComandoAceito' }
         '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '502': { $ref: '#/components/responses/PiIndisponivel' }
 
   /status:
     get:
@@ -97,6 +103,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/StatusPTZ' }
+        '502': { $ref: '#/components/responses/PiIndisponivel' }
 
   /deteccao:
     get:
@@ -110,8 +117,6 @@ paths:
         `limiar_confianca`; só nesse caso o OCR é executado. Abaixo do limiar, `bbox` e
         `confianca` ainda vêm preenchidos (melhor candidata do quadro), mas `texto` e
         `recorte_ampliado` vêm nulos. Sem nenhuma candidata, `bbox` e `confianca` também são nulos.
-      servers:
-        - url: http://127.0.0.1:5001
       parameters:
         - name: recorte
           in: query
@@ -168,8 +173,6 @@ paths:
       tags: [Detecção]
       summary: Recorte ampliado da placa do último quadro, como imagem
       description: Alternativa ao campo `recorte_ampliado` em base64, para quem prefere acessar por URL.
-      servers:
-        - url: http://127.0.0.1:5001
       responses:
         '200':
           description: Placa recortada e ampliada para 320 px de largura
@@ -284,6 +287,12 @@ components:
             type: object
             properties:
               ok: { type: boolean, example: true }
+    PiIndisponivel:
+      description: O Raspberry Pi não respondeu (desligado, fora da rede ou lento)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+          example: { ok: false, erro: "Raspberry Pi indisponível" }
     RequisicaoInvalida:
       description: Campo ausente ou não numérico
       content:

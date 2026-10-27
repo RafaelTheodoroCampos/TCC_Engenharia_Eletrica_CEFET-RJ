@@ -11,12 +11,14 @@ interface/esqueleto para as próximas etapas:
 | Pasta | Status | O que é |
 |---|---|---|
 | `captura/` | **Funcional** | `VideoStream` — conecta no `/video_feed` do Pi e gera frames (leitura numa thread própria, ver nota de latência abaixo) |
-| `ptz/` | **Funcional** | `ClientePTZ` — wrapper dos endpoints existentes do Pi (`/base`, `/topo`, `/status`, etc.) |
+| `ptz/` | **Funcional** | `ClientePTZ` — cliente da API do Pi: `mover(eixo, angulo)`, `mover_relativo(eixo, delta)`, `status()`; eixos em `EIXOS` (`base`, `topo`) |
 | `descoberta_pi.py` | **Funcional** | `resolver_host_do_pi` — tenta o `PI_HOST` do `.env`; se não responder, varre a rede local procurando a porta do Flask do Pi. O IP do Pi é dinâmico (DHCP), então o painel nunca fica preso a um IP desatualizado |
 | `roi/` | **Funcional** | `detector.py` (ABC `DetectorROI`) + `tipos.py` (`BoundingBox`) — o contrato. `modelos/` guarda as implementações concretas, uma por arquivo |
 | `ocr/` | **Funcional** | `LeitorPlaca` (ABC) + `modelos/fast_plate_ocr_global.py` (`LeitorPlacaFastPlateOCR`, modelo `cct-xs-v2-global` pré-treinado: 96,5% de placas inteiras certas e 8 ms por placa em 200 placas de teste do RodoSol) + `formato_placa.py` (correção letra↔número pela posição na placa brasileira) |
 | `reconhecimento.py` | **Funcional** | `ReconhecedorPlaca` — junta detector, limiar de confiança e OCR; devolve uma `LeituraPlaca` por quadro |
-| `controle/` | Esqueleto | `LoopControle` — orquestra captura → detecção → decisão, com as dependências injetadas; a decisão em si (`_decidir_e_agir`) ainda não está implementada |
+| `pipeline.py` | **Funcional** | `PipelinePlacas` — o **único** loop de processamento (captura → detecção → OCR → desenho), numa thread própria. Publica `ultima_leitura` e `quadros_anotados()`; painel, API, controle do PTZ e envio ao CLP são só consumidores, nenhum roda outro detector |
+| `visualizacao.py` | **Funcional** | Desenho sobre o vídeo (título, status, caixa, Zoom Digital, FPS), com textos via Pillow para ter acento |
+| `controle/` | Esqueleto | `LoopControle` — decisão do controle automático do PTZ (`_decidir_e_agir`), ainda não implementada. Quando for, deve consumir as leituras do `PipelinePlacas` em vez de rodar um detector próprio |
 
 ### `roi/modelos/` — implementações concretas do detector
 
@@ -26,21 +28,33 @@ interface/esqueleto para as próximas etapas:
 | `yolo26n_placas_proprio.py` (`DetectorYolo26nPlacasProprio`) | **Modelo próprio**, mantido para comparação. YOLO26n com fine-tuning na GPU do Kaggle (ver [`treinamento/`](../treinamento/)). Pesos em `models/<treino>/weights/best.pt` (não versionado). **v1** (`yolo26n_placas_kaggle`, só RodoSol-ALPR): mAP50-95 0,930 na validação do RodoSol, mas **nenhuma detecção** com a placa grande no quadro (no RodoSol a placa ocupa no máximo 13,5% da largura). **v2** (`yolo26n_placas_v2`, RodoSol + Open Images): mAP50 0,994 e mAP50-95 0,836 na validação combinada (3765 imgs), e na bancada detecta a placa de 11% a 90% da largura do quadro. ~5 FPS em CPU |
 
 Trocar de detector não exige mudar o resto do sistema, só a implementação de `DetectorROI`
-injetada em `painel_web/app.py`.
+montada em `painel_web/app.py` (`montar_servicos`).
 
-### `painel_web/` — painel de operação (apresentação)
+### `painel_web/` — painel de operação e API
 
-Aplicação Flask própria do servidor, na porta 5001, usada para operar e demonstrar o sistema
-(Bootstrap, D-pad, log de comandos):
+Aplicação Flask na porta `PORTA_PAINEL` (5001), usada para operar e demonstrar o sistema.
 
-- `/video_feed`: processa o stream do Pi (detecção + OCR + overlay via `visualizacao.py`:
-  cabeçalho, status "buscando / confiança baixa / placa detectada", FPS, recorte ampliado com o
-  texto lido) e serve o resultado anotado.
-- `/base`, `/topo`, `/base/relativo`, `/topo/relativo`, `/status`: repassam pro Pi via
-  `ClientePTZ` — o navegador fala só com o servidor.
-- `/deteccao`: resultado do último quadro em JSON (placa detectada, horário, caixa, confiança,
-  texto lido, recorte ampliado em base64). `/deteccao/recorte.jpg`: o recorte como imagem.
-- `/docs`: documentação Swagger da API (especificação em `painel_web/static/openapi.yaml`).
+```
+painel_web/
+├── __init__.py        criar_app(servicos): monta a aplicação, sem conectar em nada
+├── app.py             ponto de entrada: conecta no Pi, carrega os modelos, inicia o pipeline
+├── servicos.py        Servicos: dependências das rotas (cliente do Pi, pipeline, limiar)
+├── erros.py           todo erro da API em JSON ({"ok": false, "erro": ...}); Pi fora do ar = 502
+├── serializacao.py    LeituraPlaca → JSON de /deteccao
+├── rotas/
+│   ├── ptz.py         POST /<eixo> e /<eixo>/relativo (base, topo), GET /status → repassa ao Pi
+│   ├── deteccao.py    GET /deteccao, /deteccao/recorte.jpg, /video_feed
+│   └── paginas.py     GET / (painel) e /docs (Swagger UI)
+├── static/
+│   ├── openapi.yaml   especificação da API (conferida pelos testes contra as rotas)
+│   ├── css/painel.css
+│   ├── js/            painel.js (entrada) · api.js · ptz.js · placa.js · log.js (módulos ES)
+│   └── vendor/        bootstrap/ e swagger-ui/ servidos localmente (a rede da planta pode não ter internet)
+└── templates/         index.html (só estrutura) · swagger.html
+```
+
+Para uma rota nova: criar a função no blueprint certo (ou num novo, registrado em `criar_app`),
+documentar em `static/openapi.yaml` e rodar os testes, que falham se os dois divergirem.
 
 Dois limiares, configuráveis no `.env`: `CONFIANCA_MINIMA_DETECCAO` (0,4: caixas que aparecem no
 vídeo) e `LIMIAR_CONFIANCA_OCR` (0,5: só a partir daqui a caixa conta como placa e vai para o OCR,
@@ -72,6 +86,19 @@ python -m server_cv.painel_web.app
 Abre o painel de operação em `http://localhost:5001`. No Windows, `iniciar_painel.bat` (na raiz do
 repositório) faz o mesmo e abre o navegador quando o servidor estiver pronto.
 
+## Testes automáticos
+
+Rodam sem o Pi e sem carregar modelos (cliente do Pi e pipeline falsos, em `tests/falsos.py`).
+Da raiz do repositório:
+
+```bash
+server_cv\venv\Scripts\python.exe -m unittest discover -s tests -t .
+```
+
+- `tests/test_api.py`: cada rota, incluindo erros (campo ausente, eixo inválido, Pi fora do ar,
+  nenhum quadro processado) e os arquivos estáticos.
+- `tests/test_openapi.py`: toda rota da API está no `openapi.yaml` e vice-versa.
+
 ## Testar as partes isoladamente
 
 ```python
@@ -86,7 +113,7 @@ with vs:
 
 ptz = ClientePTZ(config.PI_BASE_URL)
 print(ptz.status())
-ptz.mover_base_relativo(5)
+ptz.mover_relativo("base", 5)
 print(ptz.status())  # confirma que o angulo mudou
 ```
 
