@@ -18,7 +18,7 @@ interface/esqueleto para as próximas etapas:
 | `reconhecimento.py` | **Funcional** | `ReconhecedorPlaca` — junta detector, limiar de confiança e OCR; devolve uma `LeituraPlaca` por quadro |
 | `pipeline.py` | **Funcional** | `PipelinePlacas` — o **único** loop de processamento (captura → detecção → OCR → desenho), numa thread própria. Publica `ultima_leitura` e `quadros_anotados()`; painel, API, controle do PTZ e envio ao CLP são só consumidores, nenhum roda outro detector |
 | `visualizacao.py` | **Funcional** | Desenho sobre o vídeo (título, status, caixa, Zoom Digital, FPS), com textos via Pillow para ter acento |
-| `controle/` | **Estrutura (fase 1)** | Controle autônomo do PTZ: `ControleAutonomo` (máquina de estados patrulha → centralizando → lendo → confirmada), `ControladorProporcional` ("olha e move", com zona morta e saturação), `RotaPatrulha` (varredura gerada ou lista manual), `VotacaoPlaca`, `RegistroLeituras` (ignora placa já lida por X minutos), `ArbitroModo` (manual/automático; D-pad pausa, volta após 2 min sem comandos). Parâmetros no `.env` (`CONTROLE_*`, `PATRULHA_*`, `VOTACAO_*`). Consome o `PipelinePlacas` |
+| `controle/` | **Funcional em simulação (fases 1 a 3)** | Controle autônomo do PTZ: `ControleAutonomo` (máquina de estados patrulha → centralizando → lendo → confirmada), `ControladorProporcional` ("olha e move", com zona morta e saturação), `RotaPatrulha` (varredura gerada ou lista manual), `VotacaoPlaca`, `RegistroLeituras` (ignora placa já lida por X minutos), `ArbitroModo` (manual/automático; D-pad pausa, volta após 2 min sem comandos). Parâmetros no `.env` (`CONTROLE_*`, `PATRULHA_*`, `VOTACAO_*`). Consome o `PipelinePlacas` |
 
 ### `roi/modelos/` — implementações concretas do detector
 

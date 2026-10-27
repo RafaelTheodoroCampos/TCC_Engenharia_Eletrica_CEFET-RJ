@@ -30,7 +30,7 @@ class PipelinePlacas:
     def __init__(self, video_stream, reconhecedor: ReconhecedorPlaca):
         self.video_stream = video_stream
         self.reconhecedor = reconhecedor
-        self._ultima_leitura = None
+        self._ultimo_quadro: QuadroProcessado | None = None
         self._quadro_jpeg = None
         self._novo_quadro = threading.Condition()
 
@@ -41,7 +41,13 @@ class PipelinePlacas:
     @property
     def ultima_leitura(self) -> LeituraPlaca | None:
         with self._novo_quadro:
-            return self._ultima_leitura
+            return self._ultimo_quadro.leitura if self._ultimo_quadro else None
+
+    @property
+    def numero_atual(self) -> int:
+        """Numero do ultimo quadro processado (0 antes do primeiro)."""
+        with self._novo_quadro:
+            return self._ultimo_quadro.numero if self._ultimo_quadro else 0
 
     def aguardar_quadro(self, apos: int, timeout: float) -> QuadroProcessado | None:
         """
@@ -49,7 +55,11 @@ class PipelinePlacas:
         (None se passar `timeout` segundos). O controle chama com o numero do ultimo
         quadro visto antes de mover: garante que a proxima medida ja reflete o movimento.
         """
-        raise NotImplementedError
+        with self._novo_quadro:
+            pronto = self._novo_quadro.wait_for(
+                lambda: self._ultimo_quadro is not None and self._ultimo_quadro.numero > apos, timeout
+            )
+            return self._ultimo_quadro if pronto else None
 
     def quadros_anotados(self):
         """Gera cada novo quadro anotado (JPEG) assim que fica pronto."""
@@ -60,6 +70,7 @@ class PipelinePlacas:
             yield quadro
 
     def _loop(self):
+        numero = 0
         fps_suavizado = None
         tempo_anterior = time.time()
 
@@ -73,8 +84,10 @@ class PipelinePlacas:
             fps_suavizado = fps_instantaneo if fps_suavizado is None else fps_suavizado * 0.9 + fps_instantaneo * 0.1
 
             ok, buffer = cv2.imencode(".jpg", montar_frame_apresentavel(frame, boxes, leitura, fps_suavizado))
+            numero += 1
+            altura, largura = frame.shape[:2]
             with self._novo_quadro:
-                self._ultima_leitura = leitura
+                self._ultimo_quadro = QuadroProcessado(numero, leitura, largura, altura)
                 if ok:
                     self._quadro_jpeg = buffer.tobytes()
                 self._novo_quadro.notify_all()

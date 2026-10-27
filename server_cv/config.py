@@ -33,6 +33,8 @@ CONTROLE_QUADROS_DESCARTE_APOS_MOVIMENTO = int(os.getenv("CONTROLE_QUADROS_DESCA
 
 PATRULHA_BASE_MIN = float(os.getenv("PATRULHA_BASE_MIN", "30"))
 PATRULHA_BASE_MAX = float(os.getenv("PATRULHA_BASE_MAX", "150"))
+# Passo da varredura: ~70% do campo de visao horizontal MEDIDO (graus/pixel x 1280),
+# senao uma placa pode cair entre dois pontos e nunca aparecer (ponto cego).
 PATRULHA_PASSO_GRAUS = float(os.getenv("PATRULHA_PASSO_GRAUS", "35"))
 PATRULHA_TOPO = float(os.getenv("PATRULHA_TOPO", "90"))
 PATRULHA_TEMPO_PARADA_S = float(os.getenv("PATRULHA_TEMPO_PARADA_S", "1.0"))
