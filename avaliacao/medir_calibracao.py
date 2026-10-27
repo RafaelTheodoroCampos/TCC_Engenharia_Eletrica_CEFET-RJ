@@ -31,7 +31,7 @@ DIR_RESULTADOS = Path(__file__).resolve().parent / "resultados"
 LARGURA_QUADRO, ALTURA_QUADRO = 1280, 960   # resolucao do video do Pi (camera_stream.py)
 EIXO_DA_IMAGEM = {"base": "x", "topo": "y"}
 INTERVALO_CONSULTA_S = 0.05
-JANELA_ESTABILIZACAO_S = 2.5     # quanto tempo observar depois que o servo chega
+JANELA_ESTABILIZACAO_S = 4.0     # quanto tempo observar depois que o servo chega (>= 4 quadros mesmo a ~1,5 FPS)
 TOLERANCIA_ESTAVEL_PX = 8        # perto o bastante da posicao final
 
 
