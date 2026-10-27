@@ -14,15 +14,16 @@ interface/esqueleto para as próximas etapas:
 | `ptz/` | **Funcional** | `ClientePTZ` — wrapper dos endpoints existentes do Pi (`/base`, `/topo`, `/status`, etc.) |
 | `descoberta_pi.py` | **Funcional** | `resolver_host_do_pi` — tenta o `PI_HOST` do `.env`; se não responder, varre a rede local procurando a porta do Flask do Pi. O IP do Pi é dinâmico (DHCP), então o painel nunca fica preso a um IP desatualizado |
 | `roi/` | **Funcional** | `detector.py` (ABC `DetectorROI`) + `tipos.py` (`BoundingBox`) — o contrato. `modelos/` guarda as implementações concretas, uma por arquivo |
-| `ocr/` | Interface | `LeitorPlaca` (ABC) — contrato para a futura leitura da placa recortada |
+| `ocr/` | **Funcional** | `LeitorPlaca` (ABC) + `modelos/fast_plate_ocr_global.py` (`LeitorPlacaFastPlateOCR`, modelo `cct-xs-v2-global` pré-treinado: 96,5% de placas inteiras certas e 8 ms por placa em 200 placas de teste do RodoSol) + `formato_placa.py` (correção letra↔número pela posição na placa brasileira) |
+| `reconhecimento.py` | **Funcional** | `ReconhecedorPlaca` — junta detector, limiar de confiança e OCR; devolve uma `LeituraPlaca` por quadro |
 | `controle/` | Esqueleto | `LoopControle` — orquestra captura → detecção → decisão, com as dependências injetadas; a decisão em si (`_decidir_e_agir`) ainda não está implementada |
 
 ### `roi/modelos/` — implementações concretas do detector
 
 | Arquivo | O que é |
 |---|---|
-| `yolov5_placas_terceiros.py` (`DetectorYoloV5PlacasTerceiros`) | Modelo de placas **de terceiros** (`keremberke/yolov5n-license-plate`, Hugging Face). Foi o primeiro detector do pipeline; hoje fica como referência de comparação com o modelo próprio |
-| `yolo26n_placas_proprio.py` (`DetectorYolo26nPlacasProprio`) | **Modelo próprio, em uso no painel.** YOLO26n com fine-tuning na GPU do Kaggle (ver [`treinamento/`](../treinamento/)). Pesos em `models/<treino>/weights/best.pt` (não versionado). **v1** (`yolo26n_placas_kaggle`, só RodoSol-ALPR): mAP50-95 0,930 na validação do RodoSol, mas **nenhuma detecção** com a placa grande no quadro (no RodoSol a placa ocupa no máximo 13,5% da largura). **v2** (`yolo26n_placas_v2`, padrão atual, RodoSol + Open Images): mAP50 0,994 e mAP50-95 0,836 na validação combinada (3765 imgs), e na bancada detecta a placa de 11% a 90% da largura do quadro. ~5 FPS em CPU |
+| `yolov5_placas_terceiros.py` (`DetectorYoloV5PlacasTerceiros`) | Modelo de placas **de terceiros** (`keremberke/yolov5n-license-plate`, Hugging Face). **Em uso no painel:** teve o melhor resultado na validação imparcial (F1 0,986 contra 0,932 do v2; ver `avaliacao/`) |
+| `yolo26n_placas_proprio.py` (`DetectorYolo26nPlacasProprio`) | **Modelo próprio**, mantido para comparação. YOLO26n com fine-tuning na GPU do Kaggle (ver [`treinamento/`](../treinamento/)). Pesos em `models/<treino>/weights/best.pt` (não versionado). **v1** (`yolo26n_placas_kaggle`, só RodoSol-ALPR): mAP50-95 0,930 na validação do RodoSol, mas **nenhuma detecção** com a placa grande no quadro (no RodoSol a placa ocupa no máximo 13,5% da largura). **v2** (`yolo26n_placas_v2`, RodoSol + Open Images): mAP50 0,994 e mAP50-95 0,836 na validação combinada (3765 imgs), e na bancada detecta a placa de 11% a 90% da largura do quadro. ~5 FPS em CPU |
 
 Trocar de detector não exige mudar o resto do sistema, só a implementação de `DetectorROI`
 injetada em `painel_web/app.py`.
@@ -32,10 +33,19 @@ injetada em `painel_web/app.py`.
 Aplicação Flask própria do servidor, na porta 5001, usada para operar e demonstrar o sistema
 (Bootstrap, D-pad, log de comandos):
 
-- `/video_feed`: processa o stream do Pi (detecção + overlay via `visualizacao.py` — cabeçalho,
-  status "buscando/placa detectada", FPS, recorte ampliado da placa) e serve o resultado anotado.
+- `/video_feed`: processa o stream do Pi (detecção + OCR + overlay via `visualizacao.py`:
+  cabeçalho, status "buscando / confiança baixa / placa detectada", FPS, recorte ampliado com o
+  texto lido) e serve o resultado anotado.
 - `/base`, `/topo`, `/base/relativo`, `/topo/relativo`, `/status`: repassam pro Pi via
   `ClientePTZ` — o navegador fala só com o servidor.
+- `/deteccao`: resultado do último quadro em JSON (placa detectada, horário, caixa, confiança,
+  texto lido, recorte ampliado em base64). `/deteccao/recorte.jpg`: o recorte como imagem.
+- `/docs`: documentação Swagger da API (especificação em `painel_web/static/openapi.yaml`).
+
+Dois limiares, configuráveis no `.env`: `CONFIANCA_MINIMA_DETECCAO` (0,4: caixas que aparecem no
+vídeo) e `LIMIAR_CONFIANCA_OCR` (0,5: só a partir daqui a caixa conta como placa e vai para o OCR,
+evitando ler texto de falsos positivos). O 0,5 foi confirmado na validação imparcial (F1 máximo do
+v2 em 0,56; ver `avaliacao/`).
 
 
 ## Setup
@@ -45,6 +55,7 @@ cd server_cv
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
+pip install --no-deps fast-plate-ocr==1.1.0
 copy .env.example .env
 # editar .env com o IP atual do Pi (é dinâmico/DHCP, pode mudar)
 ```
