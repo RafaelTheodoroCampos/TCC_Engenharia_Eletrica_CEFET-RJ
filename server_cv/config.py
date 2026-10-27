@@ -22,6 +22,8 @@ PORTA_PAINEL = int(os.getenv("PORTA_PAINEL", "5001"))
 CONTROLE_KP = float(os.getenv("CONTROLE_KP", "0.7"))
 CONTROLE_ZONA_MORTA = float(os.getenv("CONTROLE_ZONA_MORTA", "0.05"))          # fracao do quadro
 CONTROLE_PASSO_MAXIMO_GRAUS = float(os.getenv("CONTROLE_PASSO_MAXIMO_GRAUS", "10"))
+# Graus por pixel COM SINAL (convencao do D-pad: placa a direita pede base +, abaixo pede
+# topo +). Negativo se a calibracao mostrar o eixo invertido (a imagem do Pi e espelhada).
 GRAUS_POR_PIXEL_BASE = float(os.getenv("GRAUS_POR_PIXEL_BASE", "0.043"))
 GRAUS_POR_PIXEL_TOPO = float(os.getenv("GRAUS_POR_PIXEL_TOPO", "0.043"))
 CONTROLE_MAX_CORRECOES = int(os.getenv("CONTROLE_MAX_CORRECOES", "8"))

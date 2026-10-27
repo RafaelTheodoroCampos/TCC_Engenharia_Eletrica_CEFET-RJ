@@ -9,18 +9,22 @@ def erro_em_pixels(caixa: BoundingBox, largura_quadro: int, altura_quadro: int) 
     Placa cortada na borda: o centro da parte visivel ja fica deslocado para a borda,
     entao a correcao naturalmente leva a camera na direcao certa.
     """
-    raise NotImplementedError
+    return ErroImagem(
+        x=(caixa.x1 + caixa.x2) / 2 - largura_quadro / 2,
+        y=(caixa.y1 + caixa.y2) / 2 - altura_quadro / 2,
+    )
 
 
 def pixels_para_graus(erro: ErroImagem, graus_por_pixel_base: float, graus_por_pixel_topo: float) -> Correcao:
     """
-    Converte o erro em variacao de angulo de cada eixo, ja com o sinal do PTZ
-    (a convencao de sinal de cada eixo e confirmada na calibracao: no painel,
-    "topo para cima" e delta negativo).
+    Converte o erro em variacao de angulo de cada eixo. Os graus por pixel tem SINAL:
+    positivo na convencao do D-pad (seta direita = base +, seta para baixo = topo +),
+    ou seja, placa a direita pede base +, placa abaixo pede topo +. Se a calibracao
+    mostrar um eixo invertido (a imagem do Pi e espelhada), o valor no .env e negativo.
     """
-    raise NotImplementedError
+    return Correcao(delta_base=erro.x * graus_por_pixel_base, delta_topo=erro.y * graus_por_pixel_topo)
 
 
 def fora_da_zona_morta(erro: ErroImagem, largura_quadro: int, altura_quadro: int, zona_morta: float) -> bool:
     """True se |x| > zona_morta * largura ou |y| > zona_morta * altura (ainda precisa corrigir)."""
-    raise NotImplementedError
+    return abs(erro.x) > zona_morta * largura_quadro or abs(erro.y) > zona_morta * altura_quadro
