@@ -11,14 +11,27 @@ class _SaidaAnotada:
     def __init__(self):
         self.frame_jpeg = None
         self.condition = threading.Condition()
+        self._ultima_leitura = None
+        self._lock_leitura = threading.Lock()
+
+    @property
+    def ultima_leitura(self):
+        with self._lock_leitura:
+            return self._ultima_leitura
+
+    def registrar_leitura(self, leitura):
+        with self._lock_leitura:
+            self._ultima_leitura = leitura
 
 
-def _loop_captura_deteccao(video_stream, detector, saida):
+def _loop_captura_deteccao(video_stream, reconhecedor, saida):
     fps_suavizado = None
     tempo_anterior = time.time()
 
     for frame in video_stream.frames():
-        boxes = detector.detectar(frame)
+        # Antes de desenhar: o recorte da placa nao pode sair com o overlay por cima.
+        boxes, leitura = reconhecedor.processar(frame)
+        saida.registrar_leitura(leitura)
 
         agora = time.time()
         fps_instantaneo = 1 / max(agora - tempo_anterior, 1e-6)
@@ -28,7 +41,7 @@ def _loop_captura_deteccao(video_stream, detector, saida):
             else fps_suavizado * 0.9 + fps_instantaneo * 0.1
         )
 
-        frame_anotado = montar_frame_apresentavel(frame, boxes, fps_suavizado)
+        frame_anotado = montar_frame_apresentavel(frame, boxes, leitura, fps_suavizado)
         ok, buffer = cv2.imencode(".jpg", frame_anotado)
         if not ok:
             continue
@@ -38,11 +51,11 @@ def _loop_captura_deteccao(video_stream, detector, saida):
             saida.condition.notify_all()
 
 
-def iniciar_stream_anotado(video_stream, detector):
+def iniciar_stream_anotado(video_stream, reconhecedor):
     saida = _SaidaAnotada()
     threading.Thread(
         target=_loop_captura_deteccao,
-        args=(video_stream, detector, saida),
+        args=(video_stream, reconhecedor, saida),
         daemon=True,
     ).start()
     return saida

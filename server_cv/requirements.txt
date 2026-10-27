@@ -5,3 +5,11 @@ flask
 setuptools<81  # yolov5 ainda depende de pkg_resources, removido no setuptools 81+
 yolov5
 ultralytics==8.4.129  # mesma versao usada no treino (treinamento/kaggle/treino_kaggle.ipynb)
+pillow  # textos com acento no video (a fonte do OpenCV nao tem acentos)
+onnxruntime
+pyyaml
+rich
+tqdm
+# fast-plate-ocr (OCR) entra separado, com --no-deps: a dependencia dele,
+# opencv-python-headless, sobrescreve o opencv-python e quebra a parte grafica.
+#   pip install --no-deps fast-plate-ocr==1.1.0
