@@ -1,0 +1,292 @@
+openapi: 3.0.3
+info:
+  title: HarpiLogix API (câmera PTZ + leitura de placas)
+  version: 1.0.0
+  description: |
+    API do protótipo do TCC "Visão Computacional Aplicada à Detecção de Placas de Carretas"
+    (CEFET/RJ, UnED Nova Friburgo).
+
+    O sistema tem duas partes:
+
+    - **Raspberry Pi** (porta 5000): move os servos do PTZ (pan/tilt) e transmite o vídeo da
+      câmera. Não faz nenhum processamento de visão computacional.
+    - **Servidor de visão computacional** (PC, porta 5001): recebe o vídeo do Pi, detecta a placa
+      (YOLO), lê o texto (OCR fast-plate-ocr) e expõe o resultado. Os comandos de movimento
+      enviados a ele são repassados ao Pi.
+
+    Os endpoints de movimento e de status têm o **mesmo contrato** nos dois servidores; os de
+    detecção só existem no servidor de visão computacional.
+servers:
+  - url: http://127.0.0.1:5001
+    description: Servidor de visão computacional (PC)
+  - url: http://192.168.1.240:5000
+    description: Raspberry Pi (só movimentação, status e vídeo). O IP é dinâmico (DHCP).
+tags:
+  - name: Movimentação
+    description: Comandos para os servos do PTZ. Executados pelo Raspberry Pi.
+  - name: Detecção
+    description: Resultado da detecção e da leitura da placa. Só no servidor de visão computacional.
+  - name: Vídeo
+    description: Transmissão de vídeo ao vivo.
+
+paths:
+  /base:
+    post:
+      tags: [Movimentação]
+      summary: Move a base (pan) para um ângulo absoluto
+      description: O servo caminha até o alvo em passos de 1°; a resposta volta antes do fim do movimento.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ComandoAngulo' }
+            example: { angulo: 90 }
+      responses:
+        '200': { $ref: '#/components/responses/ComandoAceito' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+
+  /base/relativo:
+    post:
+      tags: [Movimentação]
+      summary: Move a base (pan) em relação ao alvo atual
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ComandoDelta' }
+            example: { delta: -5 }
+      responses:
+        '200': { $ref: '#/components/responses/ComandoAceito' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+
+  /topo:
+    post:
+      tags: [Movimentação]
+      summary: Move o topo (tilt) para um ângulo absoluto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ComandoAngulo' }
+            example: { angulo: 60 }
+      responses:
+        '200': { $ref: '#/components/responses/ComandoAceito' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+
+  /topo/relativo:
+    post:
+      tags: [Movimentação]
+      summary: Move o topo (tilt) em relação ao alvo atual
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ComandoDelta' }
+            example: { delta: 5 }
+      responses:
+        '200': { $ref: '#/components/responses/ComandoAceito' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+
+  /status:
+    get:
+      tags: [Movimentação]
+      summary: Posição atual e alvo de cada servo
+      responses:
+        '200':
+          description: Posições em graus
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StatusPTZ' }
+
+  /deteccao:
+    get:
+      tags: [Detecção]
+      summary: Resultado do último quadro processado
+      description: |
+        A detecção roda continuamente sobre o vídeo do Pi (~5 quadros/s em CPU). Este endpoint
+        devolve o resultado do quadro mais recente.
+
+        `placa_detectada` só é `true` quando a confiança do detector passa do
+        `limiar_confianca`; só nesse caso o OCR é executado. Abaixo do limiar, `bbox` e
+        `confianca` ainda vêm preenchidos (melhor candidata do quadro), mas `texto` e
+        `recorte_ampliado` vêm nulos. Sem nenhuma candidata, `bbox` e `confianca` também são nulos.
+      servers:
+        - url: http://127.0.0.1:5001
+      parameters:
+        - name: recorte
+          in: query
+          description: '`false` omite o campo `recorte_ampliado` (resposta bem menor).'
+          schema: { type: boolean, default: true }
+      responses:
+        '200':
+          description: Resultado do último quadro
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Deteccao' }
+              examples:
+                placa_lida:
+                  summary: Placa acima do limiar e lida pelo OCR
+                  value:
+                    placa_detectada: true
+                    timestamp: '2026-10-23T14:32:07.418-03:00'
+                    confianca: 0.7931
+                    limiar_confianca: 0.5
+                    bbox: { x1: 335, y1: 377, x2: 800, y2: 527 }
+                    texto: LSN4I49
+                    formato_valido: true
+                    recorte_ampliado: 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ...'
+                abaixo_do_limiar:
+                  summary: Candidata com confiança baixa (não vai para o OCR)
+                  value:
+                    placa_detectada: false
+                    timestamp: '2026-10-23T14:32:09.102-03:00'
+                    confianca: 0.4412
+                    limiar_confianca: 0.5
+                    bbox: { x1: 120, y1: 610, x2: 210, y2: 640 }
+                    texto: null
+                    formato_valido: false
+                    recorte_ampliado: null
+                sem_placa:
+                  summary: Nenhuma placa no quadro
+                  value:
+                    placa_detectada: false
+                    timestamp: '2026-10-23T14:32:11.950-03:00'
+                    confianca: null
+                    limiar_confianca: 0.5
+                    bbox: null
+                    texto: null
+                    formato_valido: false
+                    recorte_ampliado: null
+        '503':
+          description: O servidor ainda não processou nenhum quadro (acabou de iniciar ou está sem vídeo do Pi)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+
+  /deteccao/recorte.jpg:
+    get:
+      tags: [Detecção]
+      summary: Recorte ampliado da placa do último quadro, como imagem
+      description: Alternativa ao campo `recorte_ampliado` em base64, para quem prefere acessar por URL.
+      servers:
+        - url: http://127.0.0.1:5001
+      responses:
+        '200':
+          description: Placa recortada e ampliada para 320 px de largura
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        '404':
+          description: Nenhuma placa acima do limiar no último quadro
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+
+  /video_feed:
+    get:
+      tags: [Vídeo]
+      summary: Vídeo ao vivo em MJPEG
+      description: |
+        No servidor de visão computacional, o vídeo vem anotado (caixa da placa, status, texto
+        lido). No Raspberry Pi, é o vídeo cru da câmera (1280×960).
+      responses:
+        '200':
+          description: Fluxo MJPEG contínuo
+          content:
+            multipart/x-mixed-replace; boundary=frame:
+              schema: { type: string, format: binary }
+
+components:
+  schemas:
+    ComandoAngulo:
+      type: object
+      required: [angulo]
+      properties:
+        angulo:
+          type: number
+          minimum: 0
+          maximum: 180
+          description: Ângulo alvo em graus. Valores fora de 0 a 180 são limitados a essa faixa.
+    ComandoDelta:
+      type: object
+      required: [delta]
+      properties:
+        delta:
+          type: number
+          description: Variação em graus somada ao alvo atual (negativo volta). O resultado é limitado a 0 a 180.
+    PosicaoServo:
+      type: object
+      properties:
+        atual: { type: integer, description: Posição atual em graus }
+        alvo: { type: integer, description: Posição para onde o servo está indo }
+    StatusPTZ:
+      type: object
+      properties:
+        base: { $ref: '#/components/schemas/PosicaoServo' }
+        topo: { $ref: '#/components/schemas/PosicaoServo' }
+      example:
+        base: { atual: 90, alvo: 90 }
+        topo: { atual: 75, alvo: 80 }
+    BoundingBox:
+      type: object
+      description: Posição da placa no quadro, em pixels (origem no canto superior esquerdo).
+      properties:
+        x1: { type: integer }
+        y1: { type: integer }
+        x2: { type: integer }
+        y2: { type: integer }
+    Deteccao:
+      type: object
+      required: [placa_detectada, timestamp, limiar_confianca, formato_valido]
+      properties:
+        placa_detectada:
+          type: boolean
+          description: '`true` se a confiança da melhor candidata está acima de `limiar_confianca`.'
+        timestamp:
+          type: string
+          format: date-time
+          description: Horário do processamento do quadro (ISO 8601, fuso local).
+        confianca:
+          type: number
+          nullable: true
+          minimum: 0
+          maximum: 1
+          description: Confiança do detector na melhor candidata do quadro.
+        limiar_confianca:
+          type: number
+          description: Limiar a partir do qual a candidata conta como placa e vai para o OCR.
+        bbox:
+          allOf: [{ $ref: '#/components/schemas/BoundingBox' }]
+          nullable: true
+        texto:
+          type: string
+          nullable: true
+          description: Texto lido pelo OCR, já com a correção de formato da placa brasileira.
+        formato_valido:
+          type: boolean
+          description: '`true` se `texto` segue o padrão antigo (LLLNNNN) ou Mercosul (LLLNLNN).'
+        recorte_ampliado:
+          type: string
+          nullable: true
+          description: Placa recortada e ampliada (320 px de largura), em JPEG base64 (data URI).
+    Erro:
+      type: object
+      properties:
+        ok: { type: boolean, example: false }
+        erro: { type: string }
+
+  responses:
+    ComandoAceito:
+      description: Comando aceito
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              ok: { type: boolean, example: true }
+    RequisicaoInvalida:
+      description: Campo ausente ou não numérico
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+          example: { ok: false, erro: "campo 'angulo' ausente" }

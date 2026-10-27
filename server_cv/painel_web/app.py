@@ -1,13 +1,18 @@
-from flask import Flask, request, jsonify, render_template, Response
+from flask import Flask, request, jsonify, render_template, Response, url_for
 
 from .. import config
 from ..captura.video_stream import VideoStream
 from ..descoberta_pi import resolver_host_do_pi
+from ..ocr.modelos.fast_plate_ocr_global import LeitorPlacaFastPlateOCR
 from ..ptz.cliente_ptz import ClientePTZ
-from ..roi.modelos.yolo26n_placas_proprio import DetectorYolo26nPlacasProprio
+from ..reconhecimento import ReconhecedorPlaca
+from ..roi.modelos.yolov5_placas_terceiros import DetectorYoloV5PlacasTerceiros
 from .deteccao_stream import iniciar_stream_anotado, gerar_mjpeg
+from .serializacao import leitura_para_json, recorte_ampliado_jpeg
 
 app = Flask(__name__)
+# Mantem os campos do JSON na ordem da especificacao (static/openapi.yaml), nao em ordem alfabetica.
+app.json.sort_keys = False
 
 _host_pi = resolver_host_do_pi(config.PI_HOST, config.PI_PORT)
 _base_url_pi = f"http://{_host_pi}:{config.PI_PORT}"
@@ -17,8 +22,13 @@ cliente_ptz = ClientePTZ(_base_url_pi)
 _video_stream = VideoStream(f"{_base_url_pi}/video_feed")
 _video_stream.abrir()
 
-_detector = DetectorYolo26nPlacasProprio()
-_saida_anotada = iniciar_stream_anotado(_video_stream, _detector)
+_reconhecedor = ReconhecedorPlaca(
+    # Modelo de terceiros: melhor F1 na validacao imparcial (ver avaliacao/ e 008_Resultados_Validacao).
+    detector=DetectorYoloV5PlacasTerceiros(confianca_minima=config.CONFIANCA_MINIMA_DETECCAO),
+    leitor=LeitorPlacaFastPlateOCR(),
+    limiar_ocr=config.LIMIAR_CONFIANCA_OCR,
+)
+_saida_anotada = iniciar_stream_anotado(_video_stream, _reconhecedor)
 
 
 def _extrair_valor(chave):
@@ -92,6 +102,34 @@ def topo_relativo():
 def status():
 
     return jsonify(cliente_ptz.status())
+
+
+@app.get("/deteccao")
+def deteccao():
+
+    leitura = _saida_anotada.ultima_leitura
+    if leitura is None:
+        return jsonify({"ok": False, "erro": "nenhum quadro processado ainda"}), 503
+
+    incluir_recorte = request.args.get("recorte", "true").lower() != "false"
+    return jsonify(leitura_para_json(leitura, config.LIMIAR_CONFIANCA_OCR, incluir_recorte))
+
+
+@app.get("/deteccao/recorte.jpg")
+def deteccao_recorte():
+
+    leitura = _saida_anotada.ultima_leitura
+    jpeg = recorte_ampliado_jpeg(leitura) if leitura else None
+    if jpeg is None:
+        return jsonify({"ok": False, "erro": "nenhuma placa detectada no ultimo quadro"}), 404
+
+    return Response(jpeg, mimetype="image/jpeg")
+
+
+@app.get("/docs")
+def docs():
+
+    return render_template("swagger.html", url_especificacao=url_for("static", filename="openapi.yaml"))
 
 
 @app.get("/video_feed")
