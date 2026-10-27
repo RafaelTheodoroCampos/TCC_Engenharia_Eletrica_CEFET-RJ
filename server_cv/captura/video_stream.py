@@ -1,12 +1,16 @@
+import logging
 import threading
 import time
 
 import cv2
 
-INTERVALO_WATCHDOG = 1     # segundos entre checagens do watchdog
+logger = logging.getLogger(__name__)
+
+INTERVALO_WATCHDOG = 1      # segundos entre checagens do watchdog
 TIMEOUT_SEM_FRAME = 5       # segundos sem frame novo = conexao considerada morta
 BACKOFF_INICIAL = 2         # espera antes da primeira tentativa de reconexao
 BACKOFF_MAXIMO = 30         # teto do backoff - evita martelar o Pi com tentativas continuas
+ESPERA_CONSUMIDOR_S = 1     # frames() reavalia se ainda esta rodando nesse intervalo
 
 
 class VideoStream:
@@ -16,113 +20,109 @@ class VideoStream:
     frames (ex: rodando deteccao em CPU) acumula uma fila crescente dentro do
     cv2.VideoCapture e passa a exibir frames cada vez mais atrasados.
 
-    Uma segunda thread (watchdog) cuida do caso em que a conexao trava de
-    verdade (o Pi reiniciou, a rede caiu): cap.read() as vezes fica bloqueado
-    para sempre em vez de simplesmente falhar, entao so dá pra destravar
-    chamando cap.release() de outra thread. O watchdog detecta a ausencia de
-    frames novos e forca isso; a reconexao em si usa backoff exponencial (com
-    teto) para nao ficar tentando sem parar caso o Pi continue fora do ar.
+    Cada frame recebido ganha um numero, e frames() so entrega frames NOVOS: se o
+    Pi parar de mandar, o consumidor espera em vez de receber a mesma imagem de
+    novo (o controle do PTZ trataria uma imagem antiga como posterior ao movimento).
+
+    Conexao travada: cap.read() as vezes fica bloqueado para sempre em vez de falhar,
+    e cap.release() de outra thread nem sempre o destrava. Por isso cada conexao roda
+    numa thread com um numero de geracao: se nao chega frame por TIMEOUT_SEM_FRAME,
+    o watchdog abandona a thread travada e abre uma conexao nova numa thread nova.
+    A antiga, se um dia retornar, ve que e de uma geracao velha e encerra sozinha.
+    A reconexao por falha de leitura usa backoff exponencial (com teto) para nao
+    ficar tentando sem parar caso o Pi continue fora do ar.
     """
 
-    def __init__(self, url):
+    def __init__(self, url, criar_captura=cv2.VideoCapture):
         self.url = url
-        self._cap = None
-        self._cap_lock = threading.Lock()
-        self._frame_atual = None
+        self._criar_captura = criar_captura
         self._condition = threading.Condition()
+        self._frame_atual = None
+        self._numero_frame = 0
+        self._geracao = 0
         self._rodando = False
-        self._thread_captura = None
-        self._thread_watchdog = None
         self._ultimo_frame_em = None
+        self._thread_watchdog = None
 
     def abrir(self):
         self._rodando = True
-        self._reconectar()
-
-        self._thread_captura = threading.Thread(target=self._loop_captura, daemon=True)
+        self._ultimo_frame_em = time.time()
+        self._iniciar_captura()
         self._thread_watchdog = threading.Thread(target=self._loop_watchdog, daemon=True)
-        self._thread_captura.start()
         self._thread_watchdog.start()
 
     def fechar(self):
-        self._rodando = False
-
-        with self._cap_lock:
-            if self._cap is not None:
-                self._cap.release()
-                self._cap = None
-
-        if self._thread_captura is not None:
-            self._thread_captura.join(timeout=2)
+        with self._condition:
+            self._rodando = False
+            self._geracao += 1          # qualquer thread de captura viva fica obsoleta
+            self._condition.notify_all()
         if self._thread_watchdog is not None:
             self._thread_watchdog.join(timeout=2)
 
-    def _reconectar(self):
-        with self._cap_lock:
-            if self._cap is not None:
-                self._cap.release()
-            self._cap = cv2.VideoCapture(self.url)
-        self._ultimo_frame_em = time.time()
+    def _iniciar_captura(self):
+        with self._condition:
+            self._geracao += 1
+            geracao = self._geracao
+        threading.Thread(target=self._loop_captura, args=(geracao,), daemon=True).start()
 
-    def _loop_captura(self):
+    def _ativa(self, geracao):
+        return self._rodando and geracao == self._geracao
+
+    def _loop_captura(self, geracao):
         backoff = BACKOFF_INICIAL
+        cap = self._criar_captura(self.url)
+        try:
+            while self._ativa(geracao):
+                ok, frame = cap.read()
+                if not self._ativa(geracao):
+                    break   # thread abandonada pelo watchdog: descarta o que leu
 
-        while self._rodando:
-            with self._cap_lock:
-                cap = self._cap
-            ok, frame = cap.read() if cap is not None else (False, None)
+                if ok:
+                    backoff = BACKOFF_INICIAL
+                    self._ultimo_frame_em = time.time()
+                    with self._condition:
+                        self._frame_atual = frame
+                        self._numero_frame += 1
+                        self._condition.notify_all()
+                    continue
 
-            if ok:
-                backoff = BACKOFF_INICIAL
-                self._ultimo_frame_em = time.time()
-                with self._condition:
-                    self._frame_atual = frame
-                    self._condition.notify_all()
-                continue
-
-            if not self._rodando:
-                break
-
-            print(f"VideoStream: falha ao ler {self.url}, reconectando em {backoff}s...")
-            time.sleep(backoff)
-            if not self._rodando:
-                break
-            self._reconectar()
-            backoff = min(backoff * 2, BACKOFF_MAXIMO)
+                logger.warning("VideoStream: falha ao ler %s, reconectando em %ss", self.url, backoff)
+                time.sleep(backoff)
+                if not self._ativa(geracao):
+                    break
+                cap.release()
+                cap = self._criar_captura(self.url)
+                backoff = min(backoff * 2, BACKOFF_MAXIMO)
+        finally:
+            cap.release()
 
     def _loop_watchdog(self):
         while self._rodando:
             time.sleep(INTERVALO_WATCHDOG)
-
-            if self._ultimo_frame_em is None:
-                continue
-
             parado_ha = time.time() - self._ultimo_frame_em
-            if parado_ha > TIMEOUT_SEM_FRAME:
-                print(f"VideoStream: sem frame novo ha {parado_ha:.0f}s, forcando desbloqueio...")
-                with self._cap_lock:
-                    if self._cap is not None:
-                        self._cap.release()
-                # evita o watchdog disparar de novo antes do _loop_captura
-                # ter chance de perceber a falha e reconectar (com seu proprio backoff)
+            if self._rodando and parado_ha > TIMEOUT_SEM_FRAME:
+                logger.warning("VideoStream: sem frame novo ha %.0fs, abrindo conexao nova", parado_ha)
+                # Reinicia a contagem para nao disparar de novo antes da conexao nova responder.
                 self._ultimo_frame_em = time.time()
+                self._iniciar_captura()
 
     def frames(self):
-        if self._cap is None:
+        """Gera cada frame NOVO (copia), na ordem de chegada; nunca repete um frame."""
+        if not self._rodando:
             self.abrir()
 
+        ultimo_entregue = 0
         while self._rodando:
             with self._condition:
-                self._condition.wait(timeout=1)
+                chegou = self._condition.wait_for(
+                    lambda: self._numero_frame > ultimo_entregue or not self._rodando, ESPERA_CONSUMIDOR_S
+                )
+                if not chegou or not self._rodando:
+                    continue
+                ultimo_entregue = self._numero_frame
                 frame = self._frame_atual
-            # copia defensiva: quem consome o frame costuma desenhar em cima
-            # dele (bounding boxes, overlay). Sem copiar, esse desenho mutaria
-            # o mesmo array guardado em _frame_atual - e se nenhum frame novo
-            # chegar antes do proximo timeout, o consumidor recebe de novo o
-            # MESMO array ja anotado e desenha por cima de novo (efeito "eco"
-            # visual, anotacoes se acumulando a cada rodada).
-            if frame is not None:
-                yield frame.copy()
+            # Copia defensiva: quem consome o frame desenha em cima dele (overlay).
+            yield frame.copy()
 
     def __enter__(self):
         self.abrir()
