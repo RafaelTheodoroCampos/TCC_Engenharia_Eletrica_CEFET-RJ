@@ -1,8 +1,11 @@
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv()
+# Caminho explicito: sem ele o python-dotenv procura o .env a partir da pasta de onde
+# o programa foi chamado (a raiz do repositorio) e nunca acha o server_cv/.env.
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 PI_HOST = os.getenv("PI_HOST", "192.168.1.240")
 PI_PORT = int(os.getenv("PI_PORT", "5000"))
