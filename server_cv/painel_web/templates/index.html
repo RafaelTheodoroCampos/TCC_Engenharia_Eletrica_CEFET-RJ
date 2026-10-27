@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Painel de Operação &middot; Detecção de Placas</title>
+<title>HarpiLogix &middot; Leitura de Placas</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='css/bootstrap.min.css') }}">
 <style>
   :root {
@@ -41,6 +41,14 @@
     color: var(--texto-sec);
   }
 
+  .link-docs {
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 600;
+  }
+
+  .link-docs:hover { text-decoration: underline; }
+
   header.card {
     border-top: 3px solid var(--accent);
   }
@@ -59,53 +67,34 @@
     font-weight: 600;
   }
 
-  .passo-control-header {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    white-space: nowrap;
+  /* Setpoint de passo no mesmo padrao dos badges de Base/Topo, com o valor editavel */
+  .badge-passo {
+    cursor: text;
+    margin: 0;
   }
 
-  .passo-control-header label {
-    font-size: 12px;
-    color: var(--texto-sec);
-  }
-
-  .setpoint-box {
-    display: flex;
-    align-items: center;
-    background: var(--painel-2);
-    border: 1px solid var(--borda);
-    border-radius: 6px;
-    overflow: hidden;
-    transition: border-color 0.12s ease;
-  }
-
-  .setpoint-box:focus-within {
-    border-color: var(--accent);
-  }
-
-  .setpoint-box input {
-    width: 40px;
-    background: transparent;
+  .badge-passo input {
+    width: 3ch;
+    padding: 0;
     border: none;
-    color: var(--texto);
-    padding: 6px 2px 6px 10px;
-    font-size: 14px;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--accent);
+    font: inherit;
+    font-weight: 600;
     text-align: center;
-    font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+    -moz-appearance: textfield;
   }
 
-  .setpoint-box input:focus {
+  .badge-passo input::-webkit-inner-spin-button,
+  .badge-passo input::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .badge-passo input:focus {
     outline: none;
-    box-shadow: none;
-  }
-
-  .setpoint-box .unidade {
-    padding-right: 10px;
-    color: var(--texto-sec);
-    font-size: 13px;
-    font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+    background: var(--borda);
   }
 
   .video-container {
@@ -124,8 +113,9 @@
 
   .painel-controle-body {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    justify-content: center;
+    justify-content: space-evenly;
     height: 100%;
   }
 
@@ -182,12 +172,14 @@
     display: flex;
     flex-direction: column;
     height: 100%;
+    min-height: 260px;
   }
 
+  /* height 0 + flex 1: o log ocupa so a altura que sobra no card e rola por
+     dentro, sem esticar a linha. Quem define a altura da linha e o video. */
   .log {
-    flex: 1;
-    min-height: 260px;
-    max-height: 60vh;
+    flex: 1 1 0;
+    height: 0;
     overflow-y: auto;
     background: var(--painel-2);
     border: 1px solid var(--borda);
@@ -196,6 +188,40 @@
     font-family: "SFMono-Regular", Consolas, Menlo, monospace;
     font-size: 12.5px;
   }
+
+  /* Ultima placa lida, desenhada como uma placa Mercosul (acima do D-pad) */
+  .placa-mercosul {
+    width: 100%;
+    max-width: 280px;
+    border: 3px solid var(--texto);
+    border-radius: 8px;
+    background: #fff;
+    overflow: hidden;
+    text-align: center;
+    transition: opacity 0.2s;
+  }
+
+  .placa-mercosul .faixa {
+    background: #1e4fa3;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 3px;
+    padding: 2px 0;
+  }
+
+  .placa-mercosul .texto {
+    font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+    font-size: 38px;
+    font-weight: 700;
+    letter-spacing: 4px;
+    line-height: 1.2;
+    padding: 2px 10px;
+    color: var(--texto);
+  }
+
+  /* Placa fora do quadro: continua a ultima leitura, esmaecida */
+  .placa-mercosul.antiga { opacity: 0.4; }
 
   .log div { margin-bottom: 3px; }
   .log .cmd { color: var(--accent); }
@@ -209,18 +235,12 @@
 
   <header class="card flex-row flex-wrap align-items-center justify-content-between gap-3 px-4 py-3 mb-3">
     <div>
-      <h1 class="h4 fw-bold mb-1">Painel de Operação</h1>
-      <p class="mb-0 small text-secondary">Detecção de placas em tempo real &mdash; TCC Visão Computacional</p>
+      <h1 class="h4 fw-bold mb-1">HarpiLogix</h1>
+      <p class="mb-0 small text-secondary">Leitura automática de placas de carretas &middot; <a href="/docs" target="_blank" class="link-docs">Documentação da API</a></p>
     </div>
     <div class="d-flex align-items-center gap-3 flex-wrap">
-      <div class="passo-control-header">
-        <label for="step">Setpoint de Passo</label>
-        <div class="setpoint-box">
-          <input id="step" type="number" value="5" min="1" max="45">
-          <span class="unidade">&deg;</span>
-        </div>
-      </div>
       <div class="d-flex gap-2">
+        <label class="badge-industrial badge-passo px-3 py-2 rounded-2" for="step" title="Setpoint de passo do D-pad (1 a 45°)">Passo: <input id="step" type="number" value="5" min="1" max="45">&deg;</label>
         <span class="badge-industrial px-3 py-2 rounded-2">Base: <strong id="base-atual">--</strong>&deg;</span>
         <span class="badge-industrial px-3 py-2 rounded-2">Topo: <strong id="topo-atual">--</strong>&deg;</span>
       </div>
@@ -231,7 +251,7 @@
 
     <div class="col-lg-5">
       <div class="card h-100">
-        <div class="card-header">Câmera &mdash; Detecção de Placa</div>
+        <div class="card-header">Câmera PTZ</div>
         <div class="card-body">
           <div class="video-container">
             <img src="/video_feed" alt="Câmera com detecção ao vivo">
@@ -242,7 +262,12 @@
 
     <div class="col-lg-3">
       <div class="card h-100">
+        <div class="card-header">Última leitura e controle</div>
         <div class="card-body painel-controle-body">
+          <div class="placa-mercosul antiga" id="placa-caixa">
+            <div class="faixa">BRASIL</div>
+            <div class="texto" id="placa-texto">&mdash;&mdash;&mdash;</div>
+          </div>
           <div class="dpad">
             <button class="up">&#8593;</button>
             <button class="left">&#8592;</button>
@@ -415,6 +440,27 @@ document.addEventListener("keydown", (ev) => {
 
 atualizarStatus();
 setInterval(atualizarStatus, 1000);
+
+// Última placa lida, acima do D-pad, alimentada por GET /deteccao (sem o recorte, que é pesado).
+// Quando a câmera deixa de ver a placa, a última leitura continua visível, esmaecida.
+const placaCaixaEl = document.getElementById("placa-caixa");
+const placaTextoEl = document.getElementById("placa-texto");
+
+async function atualizarPlaca() {
+  try {
+    const resp = await fetch("/deteccao?recorte=false");
+    if (!resp.ok) return;
+    const leitura = await resp.json();
+    const lida = leitura.placa_detectada && leitura.texto;
+    if (lida) placaTextoEl.textContent = leitura.texto;
+    placaCaixaEl.classList.toggle("antiga", !lida);
+  } catch (e) {
+    placaCaixaEl.classList.add("antiga");
+  }
+}
+
+atualizarPlaca();
+setInterval(atualizarPlaca, 500);
 </script>
 
 </body>
