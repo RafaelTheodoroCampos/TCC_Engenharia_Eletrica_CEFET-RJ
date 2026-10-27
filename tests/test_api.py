@@ -99,7 +99,7 @@ class TestPaginas(unittest.TestCase):
         _, _, self.cliente = criar_cliente_teste()
 
     def test_paginas_e_arquivos_estaticos_existem(self):
-        for url in ("/", "/docs", "/static/openapi.yaml", "/static/css/painel.css",
+        for url in ("/", "/docs", "/static/openapi.yaml", "/static/css/painel.css", "/static/css/swagger.css",
                     "/static/vendor/bootstrap/bootstrap.min.css",
                     "/static/vendor/swagger-ui/swagger-ui-bundle.min.js",
                     "/static/vendor/swagger-ui/swagger-ui.min.css"):

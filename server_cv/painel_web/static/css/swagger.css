@@ -1,0 +1,106 @@
+/* Identidade HarpiLogix sobre o Swagger UI (templates/swagger.html).
+   Mesmas cores e cabeçalho do painel (painel.css). */
+
+:root {
+  --bg: #eef1f4;
+  --painel: #ffffff;
+  --borda: #dde2e8;
+  --accent: #3672a0;
+  --texto: #1f2530;
+  --texto-sec: #667085;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* Mesma largura e margens do conteúdo do Swagger UI (.wrapper) */
+.topo-harpilogix {
+  box-sizing: border-box;
+  max-width: 1460px;
+  margin: 24px auto 0;
+  padding: 0 20px;
+}
+
+.topo-harpilogix .card-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 28px;
+  background: var(--painel);
+  border: 1px solid var(--borda);
+  border-top: 3px solid var(--accent);
+  border-radius: 8px;
+}
+
+.topo-harpilogix h1 {
+  margin: 0 0 2px;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--texto);
+}
+
+.topo-harpilogix p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--texto-sec);
+}
+
+.topo-harpilogix .voltar {
+  padding: 8px 16px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.12s ease;
+}
+
+.topo-harpilogix .voltar:hover { border-color: var(--accent); }
+
+/* Bloco de informações (título, descrição) em card, como o resto do painel */
+.swagger-ui .information-container.wrapper { padding: 0 20px; }
+
+.swagger-ui .info {
+  margin: 16px 0;
+  padding: 24px 28px;
+  background: var(--painel);
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+}
+
+.swagger-ui .info .title {
+  font-family: inherit;
+  font-size: 24px;
+  color: var(--texto);
+}
+
+.swagger-ui .info .title small.version-stamp { background: var(--accent); }
+
+.swagger-ui .info .description,
+.swagger-ui .info .markdown p,
+.swagger-ui .info .markdown li {
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--texto);
+}
+
+/* Seletor de servidor: sem a faixa branca de largura total */
+.swagger-ui .scheme-container {
+  margin: 0;
+  padding: 0 0 8px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.swagger-ui .opblock-tag {
+  font-family: inherit;
+  color: var(--texto);
+  border-bottom-color: var(--borda);
+}

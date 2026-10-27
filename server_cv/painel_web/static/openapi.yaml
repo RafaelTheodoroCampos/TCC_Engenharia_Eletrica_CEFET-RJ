@@ -3,8 +3,7 @@ info:
   title: HarpiLogix API (câmera PTZ + leitura de placas)
   version: 1.0.0
   description: |
-    API do protótipo do TCC "Visão Computacional Aplicada à Detecção de Placas de Carretas"
-    (CEFET/RJ, UnED Nova Friburgo).
+    Documentação da API - Projeto Final de Curso Engenharia Elétrica (CEFET/RJ, UnED Nova Friburgo).
 
     O sistema tem duas partes:
 
