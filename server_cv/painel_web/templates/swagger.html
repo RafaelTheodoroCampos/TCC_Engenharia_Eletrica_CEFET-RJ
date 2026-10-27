@@ -9,15 +9,6 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/swagger.css') }}">
 </head>
 <body>
-  <header class="topo-harpilogix">
-    <div class="card-topo">
-      <div>
-        <h1>HarpiLogix</h1>
-        <p>Documentação da API</p>
-      </div>
-      <a class="voltar" href="{{ url_for('paginas.painel') }}">&larr; Voltar ao painel</a>
-    </div>
-  </header>
   <div id="swagger-ui"></div>
   <script src="{{ url_for('static', filename='vendor/swagger-ui/swagger-ui-bundle.min.js') }}"></script>
   <script>
