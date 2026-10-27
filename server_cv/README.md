@@ -18,7 +18,7 @@ interface/esqueleto para as próximas etapas:
 | `reconhecimento.py` | **Funcional** | `ReconhecedorPlaca` — junta detector, limiar de confiança e OCR; devolve uma `LeituraPlaca` por quadro |
 | `pipeline.py` | **Funcional** | `PipelinePlacas` — o **único** loop de processamento (captura → detecção → OCR → desenho), numa thread própria. Publica `ultima_leitura` e `quadros_anotados()`; painel, API, controle do PTZ e envio ao CLP são só consumidores, nenhum roda outro detector |
 | `visualizacao.py` | **Funcional** | Desenho sobre o vídeo (título, status, caixa, Zoom Digital, FPS), com textos via Pillow para ter acento |
-| `controle/` | Esqueleto | `LoopControle` — decisão do controle automático do PTZ (`_decidir_e_agir`), ainda não implementada. Quando for, deve consumir as leituras do `PipelinePlacas` em vez de rodar um detector próprio |
+| `controle/` | **Estrutura (fase 1)** | Controle autônomo do PTZ: `ControleAutonomo` (máquina de estados patrulha → centralizando → lendo → confirmada), `ControladorProporcional` ("olha e move", com zona morta e saturação), `RotaPatrulha` (varredura gerada ou lista manual), `VotacaoPlaca`, `RegistroLeituras` (ignora placa já lida por X minutos), `ArbitroModo` (manual/automático; D-pad pausa, volta após 2 min sem comandos). Parâmetros no `.env` (`CONTROLE_*`, `PATRULHA_*`, `VOTACAO_*`). Consome o `PipelinePlacas` |
 
 ### `roi/modelos/` — implementações concretas do detector
 
@@ -149,6 +149,4 @@ print(ptz.status())  # confirma que o angulo mudou
 ## Próximos passos
 
 - Implementar uma classe concreta de `LeitorPlaca` (OCR).
-- Implementar a lógica de `LoopControle._decidir_e_agir`: a partir das detecções, calcular o
-  ajuste de pan/tilt (via `ClientePTZ`) para centralizar a placa e acionar o OCR quando ela
-  estiver bem enquadrada.
+- Controle autônomo do PTZ: implementar as fases 2 a 6 do plano (núcleo puro, máquina de estados com simulador, calibração na bancada, API/painel, sintonia).

@@ -15,3 +15,29 @@ CONFIANCA_MINIMA_DETECCAO = float(os.getenv("CONFIANCA_MINIMA_DETECCAO", "0.4"))
 LIMIAR_CONFIANCA_OCR = float(os.getenv("LIMIAR_CONFIANCA_OCR", "0.5"))
 
 PORTA_PAINEL = int(os.getenv("PORTA_PAINEL", "5001"))
+
+# --- Controle autonomo do PTZ (server_cv/controle/) ---
+# Valores iniciais; graus por pixel e tempos devem ser medidos na bancada
+# (avaliacao/medir_calibracao.py) antes da sintonia.
+CONTROLE_KP = float(os.getenv("CONTROLE_KP", "0.7"))
+CONTROLE_ZONA_MORTA = float(os.getenv("CONTROLE_ZONA_MORTA", "0.05"))          # fracao do quadro
+CONTROLE_PASSO_MAXIMO_GRAUS = float(os.getenv("CONTROLE_PASSO_MAXIMO_GRAUS", "10"))
+GRAUS_POR_PIXEL_BASE = float(os.getenv("GRAUS_POR_PIXEL_BASE", "0.043"))
+GRAUS_POR_PIXEL_TOPO = float(os.getenv("GRAUS_POR_PIXEL_TOPO", "0.043"))
+CONTROLE_MAX_CORRECOES = int(os.getenv("CONTROLE_MAX_CORRECOES", "8"))
+CONTROLE_TEMPO_MAXIMO_CENTRALIZAR_S = float(os.getenv("CONTROLE_TEMPO_MAXIMO_CENTRALIZAR_S", "10"))
+CONTROLE_QUADROS_PARA_PERDER = int(os.getenv("CONTROLE_QUADROS_PARA_PERDER", "3"))
+CONTROLE_QUADROS_DESCARTE_APOS_MOVIMENTO = int(os.getenv("CONTROLE_QUADROS_DESCARTE_APOS_MOVIMENTO", "1"))
+
+PATRULHA_BASE_MIN = float(os.getenv("PATRULHA_BASE_MIN", "30"))
+PATRULHA_BASE_MAX = float(os.getenv("PATRULHA_BASE_MAX", "150"))
+PATRULHA_PASSO_GRAUS = float(os.getenv("PATRULHA_PASSO_GRAUS", "35"))
+PATRULHA_TOPO = float(os.getenv("PATRULHA_TOPO", "90"))
+PATRULHA_TEMPO_PARADA_S = float(os.getenv("PATRULHA_TEMPO_PARADA_S", "1.0"))
+# Lista manual de pontos "base:topo;base:topo;..." (ex.: baias da planta). Vazia = varredura gerada.
+PATRULHA_PONTOS = os.getenv("PATRULHA_PONTOS", "")
+
+VOTACAO_LEITURAS = int(os.getenv("VOTACAO_LEITURAS", "5"))
+VOTACAO_MINIMO_CONCORDANCIA = int(os.getenv("VOTACAO_MINIMO_CONCORDANCIA", "3"))
+TEMPO_IGNORAR_PLACA_MIN = float(os.getenv("TEMPO_IGNORAR_PLACA_MIN", "5"))       # alteravel pelo operador
+TEMPO_RETORNO_AUTOMATICO_S = float(os.getenv("TEMPO_RETORNO_AUTOMATICO_S", "120"))

@@ -1,0 +1,68 @@
+"""Parametros do controle autonomo, montados a partir do config.py (.env)."""
+from dataclasses import dataclass
+
+from .. import config
+from .tipos import PontoPatrulha
+
+
+@dataclass
+class ParametrosControle:
+    # Controlador proporcional
+    kp: float
+    zona_morta: float                     # fracao da largura/altura do quadro
+    passo_maximo_graus: float             # saturacao por correcao
+    graus_por_pixel_base: float
+    graus_por_pixel_topo: float
+
+    # Centralizacao
+    max_correcoes: int
+    tempo_maximo_centralizar_s: float
+    quadros_para_perder: int              # quadros novos seguidos sem placa = placa perdida
+    quadros_descarte_apos_movimento: int  # quadros ignorados depois que o servo chega ao alvo
+
+    # Patrulha
+    patrulha_base_min: float
+    patrulha_base_max: float
+    patrulha_passo_graus: float
+    patrulha_topo: float                  # topo fixo durante a patrulha
+    patrulha_tempo_parada_s: float
+    patrulha_pontos: tuple[PontoPatrulha, ...]  # lista manual; vazia = varredura gerada
+
+    # Leitura e registro
+    votacao_leituras: int
+    votacao_minimo_concordancia: int
+    tempo_ignorar_placa_min: float        # alteravel pelo operador em tempo de execucao
+    tempo_retorno_automatico_s: float     # sem comandos manuais por esse tempo = volta ao automatico
+
+
+def ler_pontos(texto: str) -> tuple[PontoPatrulha, ...]:
+    """'base:topo;base:topo' -> pontos. Texto vazio -> nenhum ponto (usa a varredura gerada)."""
+    pontos = []
+    for par in filter(None, (p.strip() for p in texto.split(";"))):
+        base, topo = par.split(":")
+        pontos.append(PontoPatrulha(float(base), float(topo)))
+    return tuple(pontos)
+
+
+def parametros_do_config() -> ParametrosControle:
+    return ParametrosControle(
+        kp=config.CONTROLE_KP,
+        zona_morta=config.CONTROLE_ZONA_MORTA,
+        passo_maximo_graus=config.CONTROLE_PASSO_MAXIMO_GRAUS,
+        graus_por_pixel_base=config.GRAUS_POR_PIXEL_BASE,
+        graus_por_pixel_topo=config.GRAUS_POR_PIXEL_TOPO,
+        max_correcoes=config.CONTROLE_MAX_CORRECOES,
+        tempo_maximo_centralizar_s=config.CONTROLE_TEMPO_MAXIMO_CENTRALIZAR_S,
+        quadros_para_perder=config.CONTROLE_QUADROS_PARA_PERDER,
+        quadros_descarte_apos_movimento=config.CONTROLE_QUADROS_DESCARTE_APOS_MOVIMENTO,
+        patrulha_base_min=config.PATRULHA_BASE_MIN,
+        patrulha_base_max=config.PATRULHA_BASE_MAX,
+        patrulha_passo_graus=config.PATRULHA_PASSO_GRAUS,
+        patrulha_topo=config.PATRULHA_TOPO,
+        patrulha_tempo_parada_s=config.PATRULHA_TEMPO_PARADA_S,
+        patrulha_pontos=ler_pontos(config.PATRULHA_PONTOS),
+        votacao_leituras=config.VOTACAO_LEITURAS,
+        votacao_minimo_concordancia=config.VOTACAO_MINIMO_CONCORDANCIA,
+        tempo_ignorar_placa_min=config.TEMPO_IGNORAR_PLACA_MIN,
+        tempo_retorno_automatico_s=config.TEMPO_RETORNO_AUTOMATICO_S,
+    )

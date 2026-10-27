@@ -1,10 +1,21 @@
 import threading
 import time
+from dataclasses import dataclass
 
 import cv2
 
 from .reconhecimento import LeituraPlaca, ReconhecedorPlaca
 from .visualizacao import montar_frame_apresentavel
+
+
+@dataclass(frozen=True)
+class QuadroProcessado:
+    """Resultado de um quadro, numerado: o controle usa o numero para saber o que e novo."""
+
+    numero: int              # cresce a cada quadro processado
+    leitura: LeituraPlaca
+    largura: int             # tamanho do quadro, para o erro em pixels
+    altura: int
 
 
 class PipelinePlacas:
@@ -31,6 +42,14 @@ class PipelinePlacas:
     def ultima_leitura(self) -> LeituraPlaca | None:
         with self._novo_quadro:
             return self._ultima_leitura
+
+    def aguardar_quadro(self, apos: int, timeout: float) -> QuadroProcessado | None:
+        """
+        Bloqueia ate existir um quadro processado com numero > `apos` e o devolve
+        (None se passar `timeout` segundos). O controle chama com o numero do ultimo
+        quadro visto antes de mover: garante que a proxima medida ja reflete o movimento.
+        """
+        raise NotImplementedError
 
     def quadros_anotados(self):
         """Gera cada novo quadro anotado (JPEG) assim que fica pronto."""
