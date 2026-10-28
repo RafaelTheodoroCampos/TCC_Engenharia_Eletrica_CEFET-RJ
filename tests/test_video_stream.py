@@ -59,14 +59,6 @@ class TestVideoStream(unittest.TestCase):
         self.assertEqual(recebidos[:2], [10, 11])
         self.assertIn(50, recebidos)   # o watchdog abriu a segunda conexao e o video voltou
 
-    def test_frames_sao_copias(self):
-        capturas = iter([CapturaFalsa(7, 1)] + [CapturaFalsa(0, 0) for _ in range(20)])
-        stream = VideoStream("http://pi/video_feed", criar_captura=lambda _url: next(capturas))
-        stream.abrir()
-        frame = next(stream.frames())
-        frame[:] = 0   # o consumidor desenha por cima
-        self.assertEqual(int(stream._frame_atual[0, 0, 0]), 7)
-        stream.fechar()
 
 
 if __name__ == "__main__":

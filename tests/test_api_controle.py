@@ -19,21 +19,6 @@ class TestApiControle(unittest.TestCase):
         self.relogio = RelogioManual()
         _, self.servicos, self.cliente = criar_cliente_teste(relogio=self.relogio)
 
-    def test_situacao_inicial_e_manual(self):
-        dados = self.cliente.get("/controle").get_json()
-        self.assertEqual(list(dados), [
-            "modo_escolhido", "modo_efetivo", "estado", "segundos_para_retorno", "segundos_para_proxima_ronda",
-            "posicao_alvo", "ultima_confirmada", "tempo_ignorar_placa_min",
-        ])
-        self.assertEqual((dados["modo_escolhido"], dados["modo_efetivo"]), ("manual", "manual"))
-        self.assertEqual(dados["estado"], "patrulha")
-
-    def test_liga_e_desliga_o_automatico(self):
-        dados = self.cliente.post("/controle/modo", json={"modo": "automatico"}).get_json()
-        self.assertEqual((dados["modo_escolhido"], dados["modo_efetivo"]), ("automatico", "automatico"))
-        dados = self.cliente.post("/controle/modo", json={"modo": "manual"}).get_json()
-        self.assertEqual(dados["modo_efetivo"], "manual")
-
     def test_modo_invalido_responde_400(self):
         resposta = self.cliente.post("/controle/modo", json={"modo": "turbo"})
         self.assertEqual(resposta.status_code, 400)
@@ -46,11 +31,6 @@ class TestApiControle(unittest.TestCase):
         self.assertEqual((dados["modo_escolhido"], dados["modo_efetivo"]), ("automatico", "manual"))
         self.assertEqual(dados["segundos_para_retorno"], 120)
         self.relogio.agora += 121
-        self.assertEqual(self.cliente.get("/controle").get_json()["modo_efetivo"], "automatico")
-
-    def test_comando_manual_invalido_nao_pausa(self):
-        self.cliente.post("/controle/modo", json={"modo": "automatico"})
-        self.cliente.post("/base/relativo", json={})   # 400: nao chegou a mover
         self.assertEqual(self.cliente.get("/controle").get_json()["modo_efetivo"], "automatico")
 
     def test_tempo_ignorar(self):

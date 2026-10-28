@@ -13,7 +13,7 @@ from server_cv.controle.tipos import Modo
 from server_cv.ptz import cliente_ptz as modulo_cliente
 from server_cv.ptz.cliente_ptz import ClientePTZ, ForaDoLimite
 from tests.falsos import criar_cliente_teste
-from tests.test_controle_autonomo import montar, rodar_ate
+from tests.test_controle_autonomo import montar
 from tests.test_controle_puro import PARAMETROS
 
 LIMITES = {"base": (30.0, 150.0), "topo": (60.0, 130.0)}

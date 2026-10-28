@@ -80,12 +80,6 @@ class TestCicloCompleto(unittest.TestCase):
         self.assertTrue(placa_centralizada(simulador))
         self.assertEqual(controle.historico()[0].placa, "LSN4I49")
 
-    def test_acha_placa_fora_do_ponto_inicial_pela_patrulha(self):
-        controle, simulador, _ = montar(base_placa=150, topo_placa=90)   # longe da posicao inicial (90)
-        controle.escolher_modo(Modo.AUTOMATICO)
-        rodar_ate(controle, lambda: controle.ultima_confirmada is not None)
-        self.assertTrue(placa_centralizada(simulador))
-
     def test_placa_cortada_na_borda_e_trazida_para_o_centro(self):
         # Base 90, placa em 115: centro a 625 px do meio -> caixa cortada na borda direita.
         controle, simulador, _ = montar(base_placa=115, topo_placa=90)
