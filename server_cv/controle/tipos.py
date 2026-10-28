@@ -50,3 +50,7 @@ class LeituraConfirmada:
     total_leituras: int              # quantas leituras entraram na votacao
     posicao: PontoPatrulha           # onde o PTZ estava ao confirmar
     leituras: tuple[str, ...] = field(default_factory=tuple)
+    confianca: float | None = None   # confianca media do detector nas leituras da votacao
+    imagem_jpeg: bytes | None = field(default=None, repr=False)   # miniatura do quadro anotado
+    confianca: float | None = None   # confianca media do detector nas leituras da votacao
+    imagem_jpeg: bytes | None = field(default=None, repr=False)   # miniatura do quadro anotado

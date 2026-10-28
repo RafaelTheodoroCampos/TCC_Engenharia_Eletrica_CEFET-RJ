@@ -1,5 +1,6 @@
 // Ponto de entrada do painel: liga os módulos aos elementos de templates/index.html.
 import { iniciarControle } from "./controle.js";
+import { iniciarHistorico } from "./historico.js";
 import { iniciarLog } from "./log.js";
 import { iniciarPlaca } from "./placa.js";
 import { iniciarPTZ } from "./ptz.js";
@@ -16,6 +17,8 @@ iniciarControle({
   estado: $("#estado-controle"),
   tempoIgnorar: $("#tempo-ignorar"),
 });
+
+iniciarHistorico({ corpo: $("#historico-linhas"), resumo: $("#resumo-validacao") });
 
 iniciarPTZ({
   passo: $("#passo"),

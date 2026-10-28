@@ -1,22 +1,25 @@
 """
-Controle autonomo do PTZ pela API.
+Controle autonomo do PTZ e historico de placas pela API.
 
-    GET  /controle                  situacao: modo escolhido/efetivo, estado, segundos para
-                                    o retorno automatico, posicao alvo, ultima confirmada,
-                                    tempo para ignorar placa ja lida
-    POST /controle/modo             {"modo": "automatico" | "manual"}  (botao do painel)
-    POST /controle/tempo-ignorar    {"minutos": X}  (por quanto tempo uma placa confirmada
-                                    e ignorada)
-    GET  /leituras?limite=20        placas confirmadas (futura ponte para o CLP)
+    GET  /controle                      situacao: modo escolhido/efetivo, estado, contagens
+                                        regressivas, posicao alvo, ultima confirmada, tempo
+                                        para ignorar placa ja lida
+    POST /controle/modo                 {"modo": "automatico" | "manual"}  (botao do painel)
+    POST /controle/tempo-ignorar        {"minutos": X}
+    GET  /leituras?limite=5             placas confirmadas (mais recentes primeiro) e o resumo
+                                        da validacao do operador (futura ponte para o CLP)
+    GET  /leituras/<id>/imagem.jpg      "print" da deteccao no momento da confirmacao
+    POST /leituras/<id>/validacao       {"correta": true | false | null}  (o operador avalia
+                                        se o modelo acertou; null desfaz)
 
 As rotas manuais do D-pad (rotas/ptz.py) chamam controle.comando_manual(), que pausa o
 automatico por TEMPO_RETORNO_AUTOMATICO_S.
 """
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, Response, jsonify, request, url_for
 
 from ...controle.tipos import Modo
 from ..erros import ErroApi
-from ..serializacao import confirmada_para_json, situacao_para_json
+from ..serializacao import registro_para_json, situacao_para_json
 from ..servicos import servicos
 
 bp = Blueprint("controle", __name__)
@@ -26,6 +29,18 @@ LIMITE_MAXIMO_LEITURAS = 100
 
 def _situacao():
     return jsonify(situacao_para_json(servicos().controle.situacao()))
+
+
+def _registro_json(registro):
+    url = url_for("controle.imagem_leitura", id_registro=registro.id) if registro.leitura.imagem_jpeg else None
+    return registro_para_json(registro, url)
+
+
+def _registro_ou_404(id_registro):
+    registro = servicos().controle.registro.obter(id_registro)
+    if registro is None:
+        raise ErroApi(f"leitura {id_registro} não encontrada", 404)
+    return registro
 
 
 @bp.get("/controle")
@@ -60,4 +75,26 @@ def leituras():
     limite = request.args.get("limite", 20, type=int)
     if not 1 <= limite <= LIMITE_MAXIMO_LEITURAS:
         raise ErroApi(f"'limite' deve estar entre 1 e {LIMITE_MAXIMO_LEITURAS}")
-    return jsonify([confirmada_para_json(c) for c in servicos().controle.historico(limite)])
+    registro = servicos().controle.registro
+    validadas, acertos = registro.resumo_validacao()
+    return jsonify({
+        "leituras": [_registro_json(r) for r in registro.historico(limite)],
+        "resumo": {"validadas": validadas, "acertos": acertos},
+    })
+
+
+@bp.get("/leituras/<int:id_registro>/imagem.jpg")
+def imagem_leitura(id_registro):
+    jpeg = _registro_ou_404(id_registro).leitura.imagem_jpeg
+    if jpeg is None:
+        raise ErroApi(f"leitura {id_registro} não tem imagem", 404)
+    return Response(jpeg, mimetype="image/jpeg")
+
+
+@bp.post("/leituras/<int:id_registro>/validacao")
+def validar_leitura(id_registro):
+    dados = request.get_json(silent=True)
+    if not isinstance(dados, dict) or "correta" not in dados or dados["correta"] not in (True, False, None):
+        raise ErroApi("campo 'correta' deve ser true, false ou null")
+    _registro_ou_404(id_registro)
+    return jsonify(_registro_json(servicos().controle.registro.validar(id_registro, dados["correta"])))

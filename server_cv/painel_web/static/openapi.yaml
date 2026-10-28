@@ -258,21 +258,78 @@ paths:
   /leituras:
     get:
       tags: [Controle autônomo]
-      summary: Placas confirmadas pelo controle (mais recentes primeiro)
-      description: Histórico em memória (até 100). Futura ponte para o envio ao CLP.
+      summary: Placas confirmadas pelo controle (mais recentes primeiro) e resumo da validação
+      description: |
+        Histórico em memória (até 100). `resumo` conta todo o histórico: quantas leituras o
+        operador avaliou e em quantas o modelo acertou. Futura ponte para o envio ao CLP.
       parameters:
         - name: limite
           in: query
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
       responses:
         '200':
-          description: Lista de placas confirmadas
+          description: Placas confirmadas e resumo
           content:
             application/json:
               schema:
-                type: array
-                items: { $ref: '#/components/schemas/LeituraConfirmada' }
+                type: object
+                properties:
+                  leituras:
+                    type: array
+                    items: { $ref: '#/components/schemas/RegistroPlaca' }
+                  resumo:
+                    type: object
+                    properties:
+                      validadas: { type: integer }
+                      acertos: { type: integer }
         '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+
+  /leituras/{id}/imagem.jpg:
+    get:
+      tags: [Controle autônomo]
+      summary: Quadro anotado no momento da confirmação (o "print" da detecção)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200':
+          description: Miniatura JPEG (640 px de largura)
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        '404':
+          description: Leitura inexistente (ou já fora do histórico) ou sem imagem
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+
+  /leituras/{id}/validacao:
+    post:
+      tags: [Controle autônomo]
+      summary: Operador avalia se o modelo acertou a placa
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [correta]
+              properties:
+                correta: { type: boolean, nullable: true, description: 'true = acertou, false = errou, null = desfaz' }
+            example: { correta: true }
+      responses:
+        '200':
+          description: Leitura com a validação gravada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RegistroPlaca' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '404':
+          description: Leitura inexistente ou já fora do histórico
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
 
   /video_feed:
     get:
@@ -373,6 +430,10 @@ components:
       properties:
         placa: { type: string, example: LSN4I49 }
         horario: { type: string, format: date-time }
+        confianca:
+          type: number
+          nullable: true
+          description: Confiança média do detector nas leituras que entraram na votação
         votos:
           type: integer
           description: Menor número de leituras que concordaram em uma posição da placa
@@ -382,6 +443,23 @@ components:
           type: array
           items: { type: string }
           description: Leituras individuais do OCR usadas na votação
+    RegistroPlaca:
+      description: Placa confirmada no histórico, com a validação do operador
+      allOf:
+        - type: object
+          properties:
+            id: { type: integer }
+        - $ref: '#/components/schemas/LeituraConfirmada'
+        - type: object
+          properties:
+            validacao:
+              type: boolean
+              nullable: true
+              description: 'Operador: true = o modelo acertou, false = errou, null = não avaliou'
+            imagem_url:
+              type: string
+              nullable: true
+              description: URL do quadro anotado no momento da confirmação
     SituacaoControle:
       type: object
       properties:

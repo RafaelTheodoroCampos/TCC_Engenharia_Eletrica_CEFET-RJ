@@ -46,14 +46,25 @@ def leitura_para_json(leitura, limiar_ocr: float, incluir_recorte: bool = True) 
 
 
 def confirmada_para_json(confirmada) -> dict:
-    """LeituraConfirmada -> item de GET /leituras e campo ultima_confirmada de GET /controle."""
+    """LeituraConfirmada -> campo ultima_confirmada de GET /controle (e base de cada item de /leituras)."""
     return {
         "placa": confirmada.placa,
         "horario": _horario(confirmada.horario),
+        "confianca": round(confirmada.confianca, 4) if confirmada.confianca is not None else None,
         "votos": confirmada.votos,
         "total_leituras": confirmada.total_leituras,
         "posicao": _ponto(confirmada.posicao),
         "leituras": list(confirmada.leituras),
+    }
+
+
+def registro_para_json(registro, url_imagem: str | None) -> dict:
+    """RegistroPlaca -> item de GET /leituras: a leitura, a validacao do operador e a imagem."""
+    return {
+        "id": registro.id,
+        **confirmada_para_json(registro.leitura),
+        "validacao": registro.validacao,
+        "imagem_url": url_imagem,
     }
 
 

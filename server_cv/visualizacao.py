@@ -68,6 +68,14 @@ class _Textos:
             frame[y1:y2, x1:x2] = cv2.cvtColor(np.asarray(trecho), cv2.COLOR_RGB2BGR)
 
 
+def reduzir_jpeg(jpeg: bytes, largura: int = 640) -> bytes:
+    """Miniatura para o historico (~40 KB em vez de ~140 KB): o PC tem pouca memoria."""
+    imagem = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+    escala = largura / imagem.shape[1]
+    reduzida = cv2.resize(imagem, None, fx=escala, fy=escala, interpolation=cv2.INTER_AREA)
+    return cv2.imencode(".jpg", reduzida, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes()
+
+
 def desenhar_cabecalho(frame, textos):
     cv2.rectangle(frame, (0, 0), (frame.shape[1], ALTURA_CABECALHO), COR_ACCENT, -1)
     textos.adicionar(TITULO, (18, ALTURA_CABECALHO // 2), _fonte(TAMANHO_TITULO, negrito=True), COR_TEXTO)

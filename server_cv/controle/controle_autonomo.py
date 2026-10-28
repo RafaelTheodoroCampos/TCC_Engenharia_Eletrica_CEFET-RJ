@@ -27,7 +27,8 @@ from dataclasses import dataclass
 
 from .controlador_p import ControladorProporcional
 from .geometria import erro_em_pixels
-from .leituras import RegistroLeituras
+from ..visualizacao import reduzir_jpeg
+from .leituras import RegistroLeituras, RegistroPlaca
 from .modo import ArbitroModo
 from .parametros import ParametrosControle
 from .patrulha import RotaPatrulha
@@ -140,7 +141,7 @@ class ControleAutonomo:
     def definir_tempo_ignorar(self, minutos: float) -> None:
         self.registro.definir_tempo_ignorar(minutos)
 
-    def historico(self, limite: int = 20) -> list[LeituraConfirmada]:
+    def historico(self, limite: int = 20) -> list[RegistroPlaca]:
         return self.registro.historico(limite)
 
     # --- Maquina de estados ---
@@ -241,6 +242,7 @@ class ControleAutonomo:
         if correcao is None:
             self.estado = Estado.LENDO
             self._votacao = self.criar_votacao()
+            self._confiancas = []
             self._quadros_lendo = 0
             return
 
@@ -267,6 +269,7 @@ class ControleAutonomo:
         self._quadros_lendo += 1
         if leitura.placa_detectada and leitura.texto and leitura.formato_valido:
             self._votacao.adicionar(leitura.texto)
+            self._confiancas.append(leitura.bbox.score)
 
         if self._votacao.completa:
             resultado = self._votacao.resultado()
@@ -284,6 +287,7 @@ class ControleAutonomo:
         if self.registro.deve_ignorar(placa, agora):
             self._voltar_a_patrulha(avancar=True)
             return
+        quadro_anotado = getattr(self.pipeline, "ultimo_quadro_anotado", None)
         self.ultima_confirmada = LeituraConfirmada(
             placa=placa,
             horario=agora,
@@ -291,6 +295,8 @@ class ControleAutonomo:
             total_leituras=len(self._votacao.leituras),
             posicao=self.posicao_alvo,
             leituras=tuple(self._votacao.leituras),
+            confianca=sum(self._confiancas) / len(self._confiancas) if self._confiancas else None,
+            imagem_jpeg=reduzir_jpeg(quadro_anotado) if quadro_anotado else None,
         )
         self.registro.registrar(self.ultima_confirmada)
         logger.info("Placa confirmada: %s (%d/%d)", placa, votos, len(self._votacao.leituras))
@@ -322,6 +328,7 @@ class ControleAutonomo:
         self._quadros_lendo = 0
         self._inicio_tentativa = self.relogio()
         self._votacao = self.criar_votacao()
+        self._confiancas: list[float] = []
 
     def _voltar_a_patrulha(self, avancar: bool) -> None:
         """

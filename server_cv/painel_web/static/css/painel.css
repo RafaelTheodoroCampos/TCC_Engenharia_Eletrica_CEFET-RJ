@@ -43,45 +43,6 @@ body {
 
 .link-docs:hover { text-decoration: underline; }
 
-/* Cabecalho: titulo a esquerda, badges a direita em dois grupos fixos (controle
-   automatico em cima, camera PTZ embaixo): o layout e o mesmo em qualquer largura e com
-   qualquer texto. Em telas estreitas (< 992 px) os grupos vao para baixo do titulo. */
-.cabecalho {
-  flex-wrap: wrap;
-}
-
-.cabecalho > div:first-child { flex-shrink: 0; }
-
-.badges-cabecalho {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.5rem;
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.grupo-badges {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.5rem;
-}
-
-@media (min-width: 992px) {
-  .cabecalho { flex-wrap: nowrap; }
-}
-
-/* Badges com texto que muda (modo, estado) tem largura fixa: o texto mudar nao move os
-   outros badges. Largura do maior texto possivel ("Proxima ronda em 1:50"). */
-.valor-fixo {
-  display: inline-block;
-  min-width: 10ch;
-  text-align: left;
-}
-
-.valor-estado { min-width: 21ch; }
-
 header.card {
   border-top: 3px solid var(--accent);
 }
@@ -99,16 +60,6 @@ header.card {
   color: var(--accent);
   font-weight: 600;
 }
-
-/* Botao do modo (Manual/Automatico) com a aparencia dos badges */
-.badge-modo {
-  cursor: pointer;
-  transition: border-color 0.12s ease;
-}
-
-.badge-modo:hover { border-color: var(--accent); }
-
-.badge-modo.ativo strong { color: var(--ok); }
 
 /* Setpoint de passo no mesmo padrao dos badges de Base/Topo, com o valor editavel */
 .badge-passo {
@@ -270,3 +221,148 @@ header.card {
 .log .cmd { color: var(--accent); }
 .log .ok { color: var(--ok); }
 .log .err { color: var(--err); }
+
+/* --- Card inferior: controle automatico e ultimas placas --- */
+.painel-inferior {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 767px) {
+  .painel-inferior { grid-template-columns: 1fr; }
+}
+
+.controle-automatico {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Caixas de informacao no mesmo estilo dos badges do cabecalho */
+.info-controle {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--painel-2);
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  text-align: left;
+  font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+  font-size: 13px;
+  color: var(--texto-sec);
+}
+
+.info-controle .rotulo {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.info-controle strong { color: var(--accent); font-weight: 600; }
+
+.info-controle input {
+  width: 4ch;
+  padding: 0;
+  border: none;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-align: center;
+  -moz-appearance: textfield;
+}
+
+.info-controle input::-webkit-inner-spin-button,
+.info-controle input::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.info-controle input:focus { outline: none; background: var(--borda); }
+
+.botao-modo {
+  cursor: pointer;
+  transition: border-color 0.12s ease;
+}
+
+.botao-modo:hover { border-color: var(--accent); }
+
+.botao-modo.ativo { border-color: var(--ok); }
+
+.botao-modo.ativo strong { color: var(--ok); }
+
+/* Tabela das ultimas placas */
+.historico { overflow-x: auto; }
+
+.tabela-historico {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.tabela-historico th {
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--borda);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--texto-sec);
+  text-align: left;
+}
+
+.tabela-historico td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--borda);
+  vertical-align: middle;
+}
+
+.tabela-historico tr:last-child td { border-bottom: none; }
+
+.tabela-historico .placa {
+  font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.tabela-historico .detalhe { display: block; font-size: 12px; color: var(--texto-sec); }
+
+.tabela-historico img {
+  height: 60px;
+  border-radius: 4px;
+  border: 1px solid var(--borda);
+  cursor: zoom-in;
+}
+
+.tabela-historico .vazio {
+  padding: 24px;
+  text-align: center;
+  color: var(--texto-sec);
+}
+
+.validacao { display: flex; gap: 6px; }
+
+.validacao button {
+  width: 38px;
+  height: 34px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--painel-2);
+  font-size: 18px;
+  line-height: 1;
+  color: var(--texto-sec);
+  cursor: pointer;
+}
+
+.validacao button.acerto:hover, .validacao button.acerto.escolhido { border-color: var(--ok); color: var(--ok); }
+.validacao button.erro:hover, .validacao button.erro.escolhido { border-color: var(--err); color: var(--err); }
+.validacao button.acerto.escolhido { background: #dcfce7; }
+.validacao button.erro.escolhido { background: #fee2e2; }

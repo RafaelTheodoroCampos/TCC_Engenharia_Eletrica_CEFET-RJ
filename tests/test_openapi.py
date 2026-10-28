@@ -1,4 +1,5 @@
 """Garante que a especificacao (static/openapi.yaml) e as rotas do Flask nao divergem."""
+import re
 import unittest
 from pathlib import Path
 
@@ -27,7 +28,9 @@ class TestEspecificacaoOpenAPI(unittest.TestCase):
         }
 
     def _endpoint(self, caminho, metodo):
-        return self.rotas.bind("localhost").match(caminho, method=metodo)[0]
+        # Parametros de caminho do OpenAPI ({id}) viram um valor de exemplo para casar com o Flask.
+        concreto = re.sub(r"\{[^}]+\}", "1", caminho)
+        return self.rotas.bind("localhost").match(concreto, method=metodo)[0]
 
     def test_tudo_que_esta_documentado_existe_no_codigo(self):
         for caminho, metodo in sorted(self.documentadas):

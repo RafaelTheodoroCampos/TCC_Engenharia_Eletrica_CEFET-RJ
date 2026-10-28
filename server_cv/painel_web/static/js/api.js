@@ -42,3 +42,15 @@ export function definirTempoIgnorar(minutos) {
     body: JSON.stringify({ minutos }),
   });
 }
+
+export function obterLeituras(limite) {
+  return pedir(`/leituras?limite=${limite}`);
+}
+
+export function validarLeitura(id, correta) {
+  return pedir(`/leituras/${id}/validacao`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ correta }),
+  });
+}

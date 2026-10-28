@@ -78,7 +78,7 @@ class TestCicloCompleto(unittest.TestCase):
         rodar_ate(controle, lambda: controle.ultima_confirmada is not None)
         self.assertEqual(controle.ultima_confirmada.placa, "LSN4I49")
         self.assertTrue(placa_centralizada(simulador))
-        self.assertEqual(controle.historico()[0].placa, "LSN4I49")
+        self.assertEqual(controle.historico()[0].leitura.placa, "LSN4I49")
 
     def test_placa_cortada_na_borda_e_trazida_para_o_centro(self):
         # Base 90, placa em 115: centro a 625 px do meio -> caixa cortada na borda direita.

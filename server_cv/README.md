@@ -45,12 +45,14 @@ painel_web/
 │   ├── ptz.py         POST /<eixo> e /<eixo>/relativo (base, topo), GET /status → repassa ao Pi
 │   │                  (comando manual pausa o controle automático por 2 min)
 │   ├── deteccao.py    GET /deteccao, /deteccao/recorte.jpg, /video_feed
-│   ├── controle.py    GET /controle, POST /controle/modo e /controle/tempo-ignorar, GET /leituras
+│   ├── controle.py    GET /controle, POST /controle/modo e /controle/tempo-ignorar,
+│   │                  GET /leituras (histórico + resumo da validação), GET /leituras/<id>/imagem.jpg,
+│   │                  POST /leituras/<id>/validacao (operador: o modelo acertou?)
 │   └── paginas.py     GET / (painel) e /docs (Swagger UI)
 ├── static/
 │   ├── openapi.yaml   especificação da API (conferida pelos testes contra as rotas)
 │   ├── css/painel.css
-│   ├── js/            painel.js (entrada) · api.js · ptz.js · placa.js · controle.js · log.js (módulos ES)
+│   ├── js/            painel.js (entrada) · api.js · ptz.js · placa.js · controle.js · historico.js · log.js
 │   └── vendor/        bootstrap/ e swagger-ui/ servidos localmente (a rede da planta pode não ter internet)
 └── templates/         index.html (só estrutura) · swagger.html
 ```

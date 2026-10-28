@@ -1,25 +1,39 @@
-"""Historico de placas confirmadas e a janela em que uma placa ja lida e ignorada."""
+"""Historico de placas confirmadas, validacao do operador e a janela em que uma placa ja lida e ignorada."""
 import threading
 from collections import deque
+from dataclasses import dataclass
 
 from .tipos import LeituraConfirmada
 
 
+@dataclass
+class RegistroPlaca:
+    """Uma placa confirmada no historico, com a avaliacao do operador."""
+
+    id: int
+    leitura: LeituraConfirmada
+    validacao: bool | None = None   # operador: True = o modelo acertou, False = errou, None = nao avaliou
+
+
 class RegistroLeituras:
-    """Usado pela thread do controle (registra) e pela API (consulta, altera o tempo): thread-safe."""
+    """Usado pela thread do controle (registra) e pela API (consulta, valida, altera o tempo): thread-safe."""
 
     def __init__(self, tempo_ignorar_min: float, tamanho_historico: int = 100):
         self.tempo_ignorar_min = tempo_ignorar_min
         self.tamanho_historico = tamanho_historico
-        self._historico: deque[LeituraConfirmada] = deque(maxlen=tamanho_historico)
+        self._historico: deque[RegistroPlaca] = deque(maxlen=tamanho_historico)
         self._ultima_confirmacao: dict[str, float] = {}
+        self._proximo_id = 1
         self._lock = threading.Lock()
 
-    def registrar(self, leitura: LeituraConfirmada) -> None:
+    def registrar(self, leitura: LeituraConfirmada) -> RegistroPlaca:
         """Guarda no historico (os mais recentes primeiro, limitado a tamanho_historico)."""
         with self._lock:
-            self._historico.appendleft(leitura)
+            registro = RegistroPlaca(self._proximo_id, leitura)
+            self._proximo_id += 1
+            self._historico.appendleft(registro)
             self._ultima_confirmacao[leitura.placa] = leitura.horario
+            return registro
 
     def deve_ignorar(self, placa: str, agora: float) -> bool:
         """
@@ -37,6 +51,24 @@ class RegistroLeituras:
         with self._lock:
             self.tempo_ignorar_min = minutos
 
-    def historico(self, limite: int = 20) -> list[LeituraConfirmada]:
+    def historico(self, limite: int = 20) -> list[RegistroPlaca]:
         with self._lock:
             return list(self._historico)[:limite]
+
+    def obter(self, id_registro: int) -> RegistroPlaca | None:
+        with self._lock:
+            return next((r for r in self._historico if r.id == id_registro), None)
+
+    def validar(self, id_registro: int, correta: bool | None) -> RegistroPlaca | None:
+        """Avaliacao do operador (None desfaz). Devolve None se o registro nao existe (ou saiu do historico)."""
+        with self._lock:
+            registro = next((r for r in self._historico if r.id == id_registro), None)
+            if registro is not None:
+                registro.validacao = correta
+            return registro
+
+    def resumo_validacao(self) -> tuple[int, int]:
+        """(validadas, acertos) em todo o historico: a taxa de acerto observada pelo operador."""
+        with self._lock:
+            avaliadas = [r.validacao for r in self._historico if r.validacao is not None]
+            return len(avaliadas), sum(avaliadas)

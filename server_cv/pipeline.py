@@ -44,6 +44,12 @@ class PipelinePlacas:
             return self._ultimo_quadro.leitura if self._ultimo_quadro else None
 
     @property
+    def ultimo_quadro_anotado(self) -> bytes | None:
+        """JPEG do quadro mais recente com o desenho (caixa, status, Zoom Digital): o "print" da deteccao."""
+        with self._novo_quadro:
+            return self._quadro_jpeg
+
+    @property
     def numero_atual(self) -> int:
         """Numero do ultimo quadro processado (0 antes do primeiro)."""
         with self._novo_quadro:

@@ -40,14 +40,31 @@ class TestApiControle(unittest.TestCase):
             with self.subTest(corpo=invalido):
                 self.assertEqual(self.cliente.post("/controle/tempo-ignorar", json=invalido).status_code, 400)
 
-    def test_leituras_confirmadas(self):
-        self.assertEqual(self.cliente.get("/leituras").get_json(), [])
-        self.servicos.controle.registro.registrar(LeituraConfirmada(
-            "LSN4I49", 1_000_000.0, 4, 5, PontoPatrulha(90, 85), ("LSN4I49",) * 5))
-        leituras = self.cliente.get("/leituras?limite=5").get_json()
-        self.assertEqual(leituras[0]["placa"], "LSN4I49")
-        self.assertEqual(leituras[0]["posicao"], {"base": 90, "topo": 85})
+    def _registrar(self, placa, imagem=b"\xff\xd8jpeg\xff\xd9"):
+        return self.servicos.controle.registro.registrar(LeituraConfirmada(
+            placa, 1_000_000.0, 4, 5, PontoPatrulha(90, 85), (placa,) * 5, confianca=0.82, imagem_jpeg=imagem))
+
+    def test_historico_traz_leitura_imagem_e_resumo(self):
+        self.assertEqual(self.cliente.get("/leituras").get_json(),
+                         {"leituras": [], "resumo": {"validadas": 0, "acertos": 0}})
+        self._registrar("LSN4I49")
+        item = self.cliente.get("/leituras?limite=5").get_json()["leituras"][0]
+        self.assertEqual((item["id"], item["placa"], item["confianca"], item["validacao"]), (1, "LSN4I49", 0.82, None))
+        with self.cliente.get(item["imagem_url"]) as imagem:
+            self.assertEqual((imagem.status_code, imagem.mimetype), (200, "image/jpeg"))
         self.assertEqual(self.cliente.get("/leituras?limite=0").status_code, 400)
+
+    def test_validacao_do_operador_e_resumo_de_acertos(self):
+        for placa in ("LSN4I49", "ABC1D23", "QRD3012"):
+            self._registrar(placa)
+        self.cliente.post("/leituras/1/validacao", json={"correta": True})
+        self.cliente.post("/leituras/2/validacao", json={"correta": False})
+        resposta = self.cliente.post("/leituras/3/validacao", json={"correta": True})
+        self.assertTrue(resposta.get_json()["validacao"])
+        self.cliente.post("/leituras/3/validacao", json={"correta": None})   # desfaz
+        self.assertEqual(self.cliente.get("/leituras").get_json()["resumo"], {"validadas": 2, "acertos": 1})
+        self.assertEqual(self.cliente.post("/leituras/99/validacao", json={"correta": True}).status_code, 404)
+        self.assertEqual(self.cliente.post("/leituras/1/validacao", json={"correta": "sim"}).status_code, 400)
 
 
 if __name__ == "__main__":
