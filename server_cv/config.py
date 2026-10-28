@@ -30,7 +30,8 @@ CONTROLE_PASSO_MAXIMO_GRAUS = float(os.getenv("CONTROLE_PASSO_MAXIMO_GRAUS", "10
 GRAUS_POR_PIXEL_BASE = float(os.getenv("GRAUS_POR_PIXEL_BASE", "0.043"))
 GRAUS_POR_PIXEL_TOPO = float(os.getenv("GRAUS_POR_PIXEL_TOPO", "0.043"))
 CONTROLE_MAX_CORRECOES = int(os.getenv("CONTROLE_MAX_CORRECOES", "8"))
-CONTROLE_TEMPO_MAXIMO_CENTRALIZAR_S = float(os.getenv("CONTROLE_TEMPO_MAXIMO_CENTRALIZAR_S", "10"))
+# Placa achada na borda durante o trajeto pede 3 a 4 correcoes; a ~1,4 FPS cada uma leva ~3,5 s.
+CONTROLE_TEMPO_MAXIMO_CENTRALIZAR_S = float(os.getenv("CONTROLE_TEMPO_MAXIMO_CENTRALIZAR_S", "20"))
 CONTROLE_QUADROS_PARA_PERDER = int(os.getenv("CONTROLE_QUADROS_PARA_PERDER", "3"))
 CONTROLE_QUADROS_DESCARTE_APOS_MOVIMENTO = int(os.getenv("CONTROLE_QUADROS_DESCARTE_APOS_MOVIMENTO", "1"))
 
@@ -42,17 +43,22 @@ PTZ_BASE_MAX = float(os.getenv("PTZ_BASE_MAX", "150"))
 PTZ_TOPO_MIN = float(os.getenv("PTZ_TOPO_MIN", "60"))
 PTZ_TOPO_MAX = float(os.getenv("PTZ_TOPO_MAX", "130"))
 
-# A faixa da patrulha e cortada para dentro dos limites do PTZ.
+# Patrulha: grade (base x topo) em serpentina, com ida e volta (cada ponto visitado duas
+# vezes por ronda). A faixa da patrulha e cortada para dentro dos limites do PTZ.
 PATRULHA_BASE_MIN = float(os.getenv("PATRULHA_BASE_MIN", "30"))
 PATRULHA_BASE_MAX = float(os.getenv("PATRULHA_BASE_MAX", "150"))
-# Passo da varredura: ~70% do campo de visao horizontal MEDIDO (graus/pixel x 1280),
-# senao uma placa pode cair entre dois pontos e nunca aparecer (ponto cego).
+PATRULHA_TOPO_MIN = float(os.getenv("PATRULHA_TOPO_MIN", "75"))
+PATRULHA_TOPO_MAX = float(os.getenv("PATRULHA_TOPO_MAX", "120"))
+# Passos da grade: ~70% do campo de visao MEDIDO (horizontal = |graus/pixel base| x 1280,
+# vertical = |graus/pixel topo| x 960), senao uma placa pode cair num ponto cego.
 PATRULHA_PASSO_GRAUS = float(os.getenv("PATRULHA_PASSO_GRAUS", "35"))
-PATRULHA_TOPO = float(os.getenv("PATRULHA_TOPO", "90"))
-PATRULHA_TEMPO_PARADA_S = float(os.getenv("PATRULHA_TEMPO_PARADA_S", "1.0"))
-# Depois de cada ronda (varredura de ponta a ponta), espera esse tempo parado antes da proxima.
+PATRULHA_PASSO_TOPO_GRAUS = float(os.getenv("PATRULHA_PASSO_TOPO_GRAUS", "25"))
+# Velocidade dos deslocamentos da patrulha (a deteccao segue ativa durante o trajeto).
+PATRULHA_VELOCIDADE_GRAUS_S = float(os.getenv("PATRULHA_VELOCIDADE_GRAUS_S", "20"))
+PATRULHA_TEMPO_PARADA_S = float(os.getenv("PATRULHA_TEMPO_PARADA_S", "3.0"))
+# Depois de cada ronda (ida e volta completas), espera esse tempo parado antes da proxima.
 PATRULHA_INTERVALO_S = float(os.getenv("PATRULHA_INTERVALO_S", "120"))
-# Lista manual de pontos "base:topo;base:topo;..." (ex.: baias da planta). Vazia = varredura gerada.
+# Lista manual de pontos "base:topo;base:topo;..." (ex.: baias da planta). Vazia = grade gerada.
 PATRULHA_PONTOS = os.getenv("PATRULHA_PONTOS", "")
 
 VOTACAO_LEITURAS = int(os.getenv("VOTACAO_LEITURAS", "5"))

@@ -2,7 +2,8 @@
 Controle autonomo do PTZ: maquina de estados que acha, centraliza e le a placa.
 
     PATRULHA --candidata (confianca >= minima, mesmo abaixo do limiar do OCR)--> CENTRALIZANDO
-    PATRULHA --chegou a ponta da varredura (fim da ronda)--> AGUARDANDO
+    PATRULHA --candidata no TRAJETO entre dois pontos (deteccao sempre ativa)--> CENTRALIZANDO
+    PATRULHA --fim da ronda (ida e volta pela grade)--> AGUARDANDO
     AGUARDANDO --passou o intervalo entre rondas--> PATRULHA (proxima ronda)
     AGUARDANDO --candidata no quadro (continua observando parado)--> CENTRALIZANDO
     CENTRALIZANDO --erro dentro da zona morta--> LENDO
@@ -21,6 +22,7 @@ para um comando do D-pad ser atendido logo. Relogio e espera sao injetaveis: os 
 rodam com o simulador em tempo virtual (tests/simulador_ptz.py).
 """
 import logging
+import math
 import threading
 import time
 from dataclasses import dataclass
@@ -39,6 +41,7 @@ logger = logging.getLogger(__name__)
 
 INTERVALO_OCIOSO_S = 0.2          # espera entre verificacoes em modo manual
 INTERVALO_STATUS_SERVO_S = 0.05   # consulta ao Pi enquanto o servo anda
+INTERVALO_PASSO_PATRULHA_S = 0.1  # deslocamento da patrulha em passos pequenos (velocidade limitada)
 TEMPO_MAXIMO_SERVO_S = 4.0        # 180 graus a 100 graus/s = 1,8 s; folga para a rede
 TEMPO_MAXIMO_QUADRO_S = 2.0       # sem quadro novo nesse tempo = problema no video
 ESPERA_APOS_ERRO_S = 1.0          # Pi ou video fora do ar: tenta de novo depois
@@ -94,7 +97,8 @@ class ControleAutonomo:
         self.ultima_confirmada: LeituraConfirmada | None = None
         self._estava_em_automatico = False
         self._proxima_ronda_em: float | None = None   # instante da proxima ronda (parado ate la)
-        self._pontos_na_ronda = 0
+        self._esperando_campo_livre = False   # acabou de sair de uma placa que ainda esta a vista
+        self._quadros_campo_livre = 0
         self._marcador_quadro = 0      # proxima medida tem de vir de um quadro com numero maior
         self._thread = None
         self._ativo = False
@@ -154,19 +158,20 @@ class ControleAutonomo:
             return
 
         if not self._estava_em_automatico:
-            # Acabou de entrar (ou voltar) ao automatico: o operador pode ter movido a camera.
-            # Comeca uma ronda nova na hora, do ponto mais proximo.
+            # Acabou de entrar (ou voltar) ao automatico: comeca uma ronda nova, do primeiro ponto.
             self._estava_em_automatico = True
             self._proxima_ronda_em = None
-            self._pontos_na_ronda = 0
-            self._voltar_a_patrulha(avancar=False)
+            self.rota.reiniciar()
+            self._esperando_campo_livre = False
+            self.estado = Estado.PATRULHA
+            self._iniciar_tentativa()
 
         {
             Estado.PATRULHA: self._passo_patrulha,
             Estado.AGUARDANDO: self._passo_aguardando,
             Estado.CENTRALIZANDO: self._passo_centralizando,
             Estado.LENDO: self._passo_lendo,
-            Estado.CONFIRMADA: lambda: self._voltar_a_patrulha(avancar=True),
+            Estado.CONFIRMADA: self._voltar_a_patrulha,
         }[self.estado]()
 
     def _loop(self) -> None:
@@ -180,12 +185,15 @@ class ControleAutonomo:
 
     def _passo_patrulha(self) -> None:
         """
-        Vai ao proximo ponto da rota e espera o tempo de parada observando quadros novos.
-        Ao chegar a uma ponta depois de passar por pelo menos dois pontos, a ronda acabou:
-        fica AGUARDANDO o intervalo entre rondas.
+        Vai devagar ao proximo ponto da ronda, observando o trajeto, e para o tempo de parada
+        observando quadros novos. No fim da ronda (ida e volta), fica AGUARDANDO o intervalo.
         """
-        self._ir_para(self.rota.proximo())
-        self._pontos_na_ronda += 1
+        if self.rota.ronda_concluida:   # a ultima parada foi interrompida por uma placa
+            self._encerrar_ronda()
+            return
+        if self._ir_para_patrulhando(self.rota.proximo()):
+            self.rota.repetir_ultimo()   # placa no trajeto: o ponto alvo ainda nao foi visitado
+            return
         # A parada dura o tempo configurado E pelo menos MINIMO_QUADROS_POR_PONTO quadros
         # novos: com o pipeline lento, so o tempo nao basta (a camera passava pela placa sem
         # ver nenhum quadro posterior ao movimento). O limite evita ficar preso sem video.
@@ -206,15 +214,18 @@ class ControleAutonomo:
                 self.estado = Estado.CENTRALIZANDO
                 return
 
-        if self.rota.em_uma_ponta and (self._pontos_na_ronda >= 2 or len(self.rota.pontos) == 1):
-            self._proxima_ronda_em = self.relogio() + self.parametros.patrulha_intervalo_s
-            self.estado = Estado.AGUARDANDO
+        if self.rota.ronda_concluida:
+            self._encerrar_ronda()
+
+    def _encerrar_ronda(self) -> None:
+        self.rota.reiniciar()
+        self._proxima_ronda_em = self.relogio() + self.parametros.patrulha_intervalo_s
+        self.estado = Estado.AGUARDANDO
 
     def _passo_aguardando(self) -> None:
         """Parado entre rondas: observa um quadro; no fim do intervalo, comeca a proxima ronda."""
         if self.relogio() >= self._proxima_ronda_em:
             self._proxima_ronda_em = None
-            self._pontos_na_ronda = 0
             self.estado = Estado.PATRULHA
             return
         self._observar_candidata()
@@ -234,7 +245,7 @@ class ControleAutonomo:
         if quadro is None:
             return
         if self._ja_lida(quadro.leitura):
-            self._voltar_a_patrulha(avancar=True)
+            self._voltar_a_patrulha()
             return
 
         erro = erro_em_pixels(quadro.leitura.bbox, quadro.largura, quadro.altura)
@@ -248,7 +259,7 @@ class ControleAutonomo:
 
         tempo_esgotado = self.relogio() - self._inicio_tentativa > self.parametros.tempo_maximo_centralizar_s
         if self._correcoes >= self.parametros.max_correcoes or tempo_esgotado:
-            self._voltar_a_patrulha(avancar=True)
+            self._voltar_a_patrulha()
             return
         self._mover(correcao)
         self._correcoes += 1
@@ -276,16 +287,16 @@ class ControleAutonomo:
             if resultado is not None:
                 self._confirmar(*resultado)
             else:
-                self._voltar_a_patrulha(avancar=True)
+                self._voltar_a_patrulha()
         elif self._quadros_lendo >= LEITURAS_POR_VOTO * self._votacao.total_leituras:
-            self._voltar_a_patrulha(avancar=True)   # leituras validas insuficientes
+            self._voltar_a_patrulha()   # leituras validas insuficientes
 
     # --- Auxiliares ---
 
     def _confirmar(self, placa: str, votos: int) -> None:
         agora = self.relogio()
         if self.registro.deve_ignorar(placa, agora):
-            self._voltar_a_patrulha(avancar=True)
+            self._voltar_a_patrulha()
             return
         quadro_anotado = getattr(self.pipeline, "ultimo_quadro_anotado", None)
         self.ultima_confirmada = LeituraConfirmada(
@@ -303,8 +314,20 @@ class ControleAutonomo:
         self.estado = Estado.CONFIRMADA
 
     def _e_candidata(self, leitura) -> bool:
-        """Qualquer caixa acima da confianca minima, salvo uma placa ja lida e reconhecida."""
-        return leitura.bbox is not None and not self._ja_lida(leitura)
+        """
+        Qualquer caixa acima da confianca minima, salvo uma placa ja lida e reconhecida. Logo
+        depois de sair de uma placa, nada e candidato ate um quadro sem placa: no trajeto lento
+        a placa que acabou de ser lida passa cortada pela borda (sem texto, nao da para saber que
+        ja foi lida) e o controle voltaria a ela sem fim. Um quadro vazio so nao basta: o
+        detector pisca na placa cortada, entao exige `quadros_para_perder` seguidos.
+        """
+        if leitura.bbox is None:
+            self._quadros_campo_livre += 1
+            if self._quadros_campo_livre >= self.parametros.quadros_para_perder:
+                self._esperando_campo_livre = False
+            return False
+        self._quadros_campo_livre = 0
+        return not self._esperando_campo_livre and not self._ja_lida(leitura)
 
     def _ja_lida(self, leitura) -> bool:
         return bool(leitura.texto) and leitura.formato_valido and self.registro.deve_ignorar(
@@ -319,7 +342,7 @@ class ControleAutonomo:
             return quadro
         self._quadros_sem_placa += 1
         if self._quadros_sem_placa >= self.parametros.quadros_para_perder:
-            self._voltar_a_patrulha(avancar=False)
+            self._voltar_a_patrulha()
         return None
 
     def _iniciar_tentativa(self) -> None:
@@ -330,17 +353,14 @@ class ControleAutonomo:
         self._votacao = self.criar_votacao()
         self._confiancas: list[float] = []
 
-    def _voltar_a_patrulha(self, avancar: bool) -> None:
+    def _voltar_a_patrulha(self) -> None:
         """
-        Retoma a patrulha do ponto mais proximo da posicao atual. Com `avancar`, pula esse
-        ponto (depois de confirmar ou desistir de uma placa, para nao voltar a ela na hora).
-        Se a placa apareceu durante a espera entre rondas, volta a esperar o que faltava.
+        Depois de ler (ou desistir de) uma placa, a ronda continua de onde parou. Se a placa
+        apareceu durante a espera entre rondas, volta a esperar o que faltava.
         """
-        self.rota.ponto_mais_proximo(self._posicao_atual().base)
-        if avancar:
-            self.rota.proximo()
         aguardando = self._proxima_ronda_em is not None and self.relogio() < self._proxima_ronda_em
         self.estado = Estado.AGUARDANDO if aguardando else Estado.PATRULHA
+        self._esperando_campo_livre, self._quadros_campo_livre = True, 0
         self._iniciar_tentativa()
 
     def _posicao_atual(self) -> PontoPatrulha:
@@ -363,11 +383,45 @@ class ControleAutonomo:
                 self.cliente_ptz.mover(eixo, alvo)
         self._aguardar_servo()
 
-    def _ir_para(self, ponto: PontoPatrulha) -> None:
-        """Movimento absoluto (patrulha) e espera o Pi chegar."""
-        self.cliente_ptz.mover("base", ponto.base)
-        self.cliente_ptz.mover("topo", ponto.topo)
+    def _ir_para_patrulhando(self, ponto: PontoPatrulha) -> bool:
+        """
+        Vai ao ponto em passos pequenos (PATRULHA_VELOCIDADE_GRAUS_S), os dois eixos juntos, com a
+        deteccao ativa: cada passo espera ate INTERVALO_PASSO_PATRULHA_S por um quadro novo. Se
+        aparecer uma placa candidata no trajeto, para ali e passa a CENTRALIZANDO (devolve True).
+        Os pontos intermediarios ficam entre a origem e o ponto, ambos dentro dos limites.
+        """
+        origem = self._posicao_atual()
+        distancia = max(abs(ponto.base - origem.base), abs(ponto.topo - origem.topo))
+        passos = max(1, math.ceil(distancia / (self.parametros.patrulha_velocidade_graus_s * INTERVALO_PASSO_PATRULHA_S)))
+        ultimo_quadro_visto = self.pipeline.numero_atual
+        enviado = origem
+        for i in range(1, passos + 1):
+            if self.arbitro.modo_efetivo(self.relogio()) is Modo.MANUAL:
+                return False
+            inicio_passo = self.relogio()
+            alvo = PontoPatrulha(
+                round(origem.base + (ponto.base - origem.base) * i / passos, 1),
+                round(origem.topo + (ponto.topo - origem.topo) * i / passos, 1),
+            )
+            if alvo.base != enviado.base:
+                self.cliente_ptz.mover("base", alvo.base)
+            if alvo.topo != enviado.topo:
+                self.cliente_ptz.mover("topo", alvo.topo)
+            enviado = alvo
+
+            quadro = self.pipeline.aguardar_quadro(apos=ultimo_quadro_visto, timeout=INTERVALO_PASSO_PATRULHA_S)
+            if quadro is not None:
+                ultimo_quadro_visto = quadro.numero
+                if self._e_candidata(quadro.leitura):
+                    self._aguardar_servo()   # para onde esta e mede a partir dai
+                    self._iniciar_tentativa()
+                    self.estado = Estado.CENTRALIZANDO
+                    return True
+            restante = INTERVALO_PASSO_PATRULHA_S - (self.relogio() - inicio_passo)
+            if restante > 0:
+                self.dormir(restante)   # quadro chegou antes: mantem a velocidade
         self._aguardar_servo()
+        return False
 
     def _aguardar_servo(self) -> None:
         """

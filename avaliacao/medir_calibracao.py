@@ -12,7 +12,7 @@ Mede, para cada eixo:
    do erro (placa a direita pede base +). -> GRAUS_POR_PIXEL_BASE / _TOPO
 2. Atraso depois que o servo chega: quanto tempo ate a deteccao mostrar a placa na
    posicao final -> CONTROLE_QUADROS_DESCARTE_APOS_MOVIMENTO (com o FPS medido).
-E sugere PATRULHA_PASSO_GRAUS (~70% do campo de visao horizontal).
+E sugere PATRULHA_PASSO_GRAUS e PATRULHA_PASSO_TOPO_GRAUS (~70% do campo de visao).
 
 Rodar da raiz do repositorio:
     server_cv\\venv\\Scripts\\python.exe -m avaliacao.medir_calibracao --graus 5 --repeticoes 5
@@ -161,6 +161,7 @@ def sugerir_parametros(base: dict, topo: dict) -> dict:
         "GRAUS_POR_PIXEL_TOPO": round(topo["graus_por_pixel"], 5),
         "CONTROLE_QUADROS_DESCARTE_APOS_MOVIMENTO": max(1, math.ceil(atraso / periodo)),
         "PATRULHA_PASSO_GRAUS": round(0.7 * campo_visao_h, 1),
+        "PATRULHA_PASSO_TOPO_GRAUS": round(0.7 * abs(topo["graus_por_pixel"]) * ALTURA_QUADRO, 1),
         # Parar o atraso + ~4 quadros em cada ponto, para a deteccao ter tempo de ver a placa.
         "PATRULHA_TEMPO_PARADA_S": round(atraso + 4 * periodo, 2),
         "_campo_de_visao_horizontal_graus": round(campo_visao_h, 1),

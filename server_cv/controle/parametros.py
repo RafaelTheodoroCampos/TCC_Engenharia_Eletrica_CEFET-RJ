@@ -29,11 +29,14 @@ class ParametrosControle:
     # Patrulha
     patrulha_base_min: float
     patrulha_base_max: float
-    patrulha_passo_graus: float
-    patrulha_topo: float                  # topo fixo durante a patrulha
+    patrulha_passo_graus: float           # passo da grade na base
+    patrulha_topo_min: float
+    patrulha_topo_max: float
+    patrulha_passo_topo_graus: float      # passo da grade no topo (distancia entre as linhas)
+    patrulha_velocidade_graus_s: float    # velocidade dos deslocamentos da patrulha
     patrulha_tempo_parada_s: float
     patrulha_intervalo_s: float           # espera parada entre uma ronda e a proxima
-    patrulha_pontos: tuple[PontoPatrulha, ...]  # lista manual; vazia = varredura gerada
+    patrulha_pontos: tuple[PontoPatrulha, ...]  # lista manual; vazia = grade gerada
 
     # Leitura e registro
     votacao_leituras: int
@@ -43,7 +46,7 @@ class ParametrosControle:
 
 
 def ler_pontos(texto: str) -> tuple[PontoPatrulha, ...]:
-    """'base:topo;base:topo' -> pontos. Texto vazio -> nenhum ponto (usa a varredura gerada)."""
+    """'base:topo;base:topo' -> pontos. Texto vazio -> nenhum ponto (usa a grade gerada)."""
     pontos = []
     for par in filter(None, (p.strip() for p in texto.split(";"))):
         base, topo = par.split(":")
@@ -76,7 +79,10 @@ def parametros_do_config() -> ParametrosControle:
         patrulha_base_min=config.PATRULHA_BASE_MIN,
         patrulha_base_max=config.PATRULHA_BASE_MAX,
         patrulha_passo_graus=config.PATRULHA_PASSO_GRAUS,
-        patrulha_topo=config.PATRULHA_TOPO,
+        patrulha_topo_min=config.PATRULHA_TOPO_MIN,
+        patrulha_topo_max=config.PATRULHA_TOPO_MAX,
+        patrulha_passo_topo_graus=config.PATRULHA_PASSO_TOPO_GRAUS,
+        patrulha_velocidade_graus_s=config.PATRULHA_VELOCIDADE_GRAUS_S,
         patrulha_tempo_parada_s=config.PATRULHA_TEMPO_PARADA_S,
         patrulha_intervalo_s=config.PATRULHA_INTERVALO_S,
         patrulha_pontos=ler_pontos(config.PATRULHA_PONTOS),

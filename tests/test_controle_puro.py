@@ -17,11 +17,12 @@ LARGURA, ALTURA = 1280, 960
 PARAMETROS = ParametrosControle(
     kp=0.7, zona_morta=0.05, passo_maximo_graus=10,
     graus_por_pixel_base=0.04, graus_por_pixel_topo=0.04,
-    max_correcoes=8, tempo_maximo_centralizar_s=10, quadros_para_perder=3,
+    max_correcoes=8, tempo_maximo_centralizar_s=20, quadros_para_perder=3,
     quadros_descarte_apos_movimento=1,
     ptz_base_min=0, ptz_base_max=180, ptz_topo_min=0, ptz_topo_max=180,
     patrulha_base_min=30, patrulha_base_max=150, patrulha_passo_graus=35,
-    patrulha_topo=90, patrulha_tempo_parada_s=1.0, patrulha_intervalo_s=120, patrulha_pontos=(),
+    patrulha_topo_min=90, patrulha_topo_max=90, patrulha_passo_topo_graus=25,
+    patrulha_velocidade_graus_s=20, patrulha_tempo_parada_s=1.0, patrulha_intervalo_s=120, patrulha_pontos=(),
     votacao_leituras=5, votacao_minimo_concordancia=3,
     tempo_ignorar_placa_min=5, tempo_retorno_automatico_s=120,
 )
@@ -75,13 +76,20 @@ class TestControladorProporcional(unittest.TestCase):
 
 class TestRotaPatrulha(unittest.TestCase):
 
-    def test_varredura_inclui_as_pontas_com_espacamento_maximo(self):
-        rota = RotaPatrulha.varredura(30, 150, 35, 90)
-        bases = [p.base for p in rota.pontos]
-        self.assertEqual(bases, [30, 60, 90, 120, 150])   # 4 trechos de 30 (<= 35)
-        self.assertTrue(all(p.topo == 90 for p in rota.pontos))
+    def test_grade_em_serpentina_com_ida_e_volta(self):
+        rota = RotaPatrulha.grade(30, 150, 60.5, 75, 120, 27.6)
+        self.assertEqual([(p.base, p.topo) for p in rota.pontos], [
+            (30, 75), (90, 75), (150, 75),          # passos <= configurados, pontas incluidas
+            (150, 97.5), (90, 97.5), (30, 97.5),    # a linha seguinte volta pelo outro lado
+            (30, 120), (90, 120), (150, 120),
+        ])
+        visitados = [rota.proximo() for _ in range(len(rota.ronda))]
+        self.assertTrue(rota.ronda_concluida)
+        self.assertEqual(visitados, rota.pontos + rota.pontos[::-1])   # cada ponto duas vezes
+        rota.reiniciar()
+        self.assertEqual(rota.proximo(), rota.pontos[0])
 
-    def test_lista_manual_tem_prioridade_sobre_a_varredura(self):
+    def test_lista_manual_tem_prioridade_sobre_a_grade(self):
         parametros = dataclasses.replace(PARAMETROS, patrulha_pontos=ler_pontos("40:90;140:85"))
         rota = RotaPatrulha.dos_parametros(parametros)
         self.assertEqual(rota.pontos, [PontoPatrulha(40, 90), PontoPatrulha(140, 85)])

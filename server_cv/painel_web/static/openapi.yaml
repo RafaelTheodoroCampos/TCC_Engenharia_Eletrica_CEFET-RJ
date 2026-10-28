@@ -29,7 +29,8 @@ tags:
     description: Resultado da detecção e da leitura da placa. Só no servidor de visão computacional.
   - name: Controle autônomo
     description: |
-      Patrulha em rondas (uma varredura de ponta a ponta a cada PATRULHA_INTERVALO_S, 2 min),
+      Patrulha em rondas a cada PATRULHA_INTERVALO_S (2 min): grade base x topo em serpentina,
+      ida e volta, devagar e com a detecção ativa também no trajeto;
       centralização (controle proporcional "olha e move") e leitura da placa por votação.
       Inicia em manual. Com o automático ligado, um comando de movimentação manual pausa o
       automático, que volta sozinho após 2 minutos sem comandos ou ao ser religado.

@@ -3,11 +3,12 @@ import dataclasses
 import unittest
 
 from server_cv.controle.controlador_p import ControladorProporcional
-from server_cv.controle.controle_autonomo import ControleAutonomo
+from server_cv.controle.controle_autonomo import INTERVALO_PASSO_PATRULHA_S, ControleAutonomo
 from server_cv.controle.leituras import RegistroLeituras
 from server_cv.controle.modo import ArbitroModo
 from server_cv.controle.patrulha import RotaPatrulha
-from server_cv.controle.tipos import Estado, Modo
+from server_cv.controle.parametros import ler_pontos
+from server_cv.controle.tipos import Estado, Modo, PontoPatrulha
 from tests.simulador_ptz import RelogioVirtual, SimuladorPTZ
 from tests.test_controle_puro import PARAMETROS
 
@@ -38,6 +39,20 @@ def rodar_ate(controle, condicao, max_passos=MAX_PASSOS) -> int:
         if condicao():
             return passo
     raise AssertionError(f"condicao nao atingida em {max_passos} passos (estado: {controle.estado})")
+
+
+def espiar_rota(controle) -> list:
+    """Lista (atualizada ao vivo) dos pontos que a ronda pede, na ordem."""
+    pedidos, original = [], controle.rota.proximo
+
+    def proximo():
+        ponto = original()
+        pedidos.append(ponto)
+        return ponto
+
+    controle.rota.proximo = proximo
+    controle.rota.repetir_ultimo = lambda r=controle.rota.repetir_ultimo: (pedidos.pop(), r())
+    return pedidos
 
 
 def placa_centralizada(simulador, zona_morta=PARAMETROS.zona_morta):
@@ -135,22 +150,27 @@ class TestPerdaEDesistencia(unittest.TestCase):
         self.assertIsNone(controle.ultima_confirmada)
 
 
-class TestCobertura(unittest.TestCase):
+class TestTrajeto(unittest.TestCase):
 
-    def test_passo_maior_que_o_campo_de_visao_deixa_ponto_cego(self):
-        # Campo de visao de ~26 graus (0,02 grau/px) com passo de 30 graus: placa em 105
-        # nao aparece em nenhum ponto (90 e 120). Por isso PATRULHA_PASSO_GRAUS tem de
-        # ser ~70% do campo de visao MEDIDO na calibracao.
-        controle, _, _ = montar(base_placa=105, graus_por_pixel_real=0.02)
-        controle.escolher_modo(Modo.AUTOMATICO)
-        for _ in range(150):
-            controle.executar_passo()
-        self.assertIsNone(controle.ultima_confirmada)
-
-        parametros = dataclasses.replace(PARAMETROS, patrulha_passo_graus=0.7 * 0.02 * 1280)   # ~18 graus
-        controle, _, _ = montar(base_placa=105, graus_por_pixel_real=0.02, parametros=parametros)
+    def test_placa_entre_dois_pontos_e_achada_no_trajeto_lento(self):
+        # So dois pontos (30 e 150) e campo de visao de ~26 graus: a placa em 90 nao aparece
+        # em nenhuma parada, so durante o deslocamento, que e lento e com deteccao ativa.
+        parametros = dataclasses.replace(PARAMETROS, patrulha_pontos=ler_pontos("30:90;150:90"))
+        controle, simulador, _ = montar(base_placa=90, topo_placa=90, graus_por_pixel_real=0.02,
+                                        base_inicial=30, parametros=parametros)
         controle.escolher_modo(Modo.AUTOMATICO)
         rodar_ate(controle, lambda: controle.ultima_confirmada is not None)
+        self.assertEqual(controle.ultima_confirmada.placa, "LSN4I49")
+
+        bases = [m[2] for m in simulador.movimentos if m[0] == "mover" and m[1] == "base"]
+        ate_achar = bases[:bases.index(next(b for b in bases if b >= 70))]
+        passo_maximo = parametros.patrulha_velocidade_graus_s * INTERVALO_PASSO_PATRULHA_S
+        self.assertTrue(all(b2 - b1 <= passo_maximo + 1e-6 for b1, b2 in zip([30] + ate_achar, ate_achar)))
+
+        # Depois da leitura a ronda segue: 150 (o ponto que o trajeto interrompeu) e volta.
+        visitados = espiar_rota(controle)
+        rodar_ate(controle, lambda: controle.estado is Estado.AGUARDANDO)
+        self.assertEqual(visitados, [PontoPatrulha(150, 90), PontoPatrulha(150, 90), PontoPatrulha(30, 90)])
 
 
 class TestPlacaJaLida(unittest.TestCase):
@@ -165,6 +185,16 @@ class TestPlacaJaLida(unittest.TestCase):
         self.assertEqual(len(controle.historico()), 1)
         absolutos = [m for m in simulador.movimentos[movimentos:] if m[0] == "mover" and m[1] == "base"]
         self.assertGreater(len({m[2] for m in absolutos}), 1)   # visitou outros pontos
+
+    def test_placa_ja_lida_com_detector_piscando_nao_trava_a_ronda(self):
+        # Bancada (27/10): depois de ler, a placa passava cortada pela borda no trajeto lento e o
+        # detector a perdia por um quadro; isso liberava a placa e o controle voltava a ela sem fim.
+        controle, simulador, _ = montar(base_placa=40, topo_placa=90)
+        simulador.falha_deteccao_a_cada = 3
+        controle.escolher_modo(Modo.AUTOMATICO)
+        rodar_ate(controle, lambda: controle.ultima_confirmada is not None)
+        rodar_ate(controle, lambda: controle.estado is Estado.AGUARDANDO, max_passos=60)
+        self.assertEqual(len(controle.historico()), 1)
 
     def test_volta_a_ler_depois_do_tempo_de_ignorar(self):
         controle, _, relogio = montar(base_placa=100, topo_placa=95)
@@ -213,15 +243,14 @@ if __name__ == "__main__":
 
 class TestRondas(unittest.TestCase):
 
-    def _bases_visitadas(self, simulador, desde=0):
-        return [m[2] for m in simulador.movimentos[desde:] if m[0] == "mover" and m[1] == "base"]
-
-    def test_uma_ronda_de_ponta_a_ponta_e_depois_espera_2_minutos(self):
+    def test_ronda_vai_e_volta_e_depois_espera_2_minutos(self):
         controle, simulador, relogio = montar()
         simulador.placa_presente = False   # patio vazio: so patrulha
+        visitados = espiar_rota(controle)
         controle.escolher_modo(Modo.AUTOMATICO)
         rodar_ate(controle, lambda: controle.estado is Estado.AGUARDANDO)
-        self.assertEqual(self._bases_visitadas(simulador), [90, 120, 150])   # da posicao inicial ate a ponta
+        ida = [PontoPatrulha(b, 90) for b in (30, 60, 90, 120, 150)]
+        self.assertEqual(visitados, ida + ida[::-1])   # passou duas vezes por cada ponto
         self.assertAlmostEqual(controle.situacao().segundos_para_proxima_ronda, 120)
 
         movimentos = len(simulador.movimentos)
@@ -231,21 +260,31 @@ class TestRondas(unittest.TestCase):
         self.assertIs(controle.estado, Estado.AGUARDANDO)
 
         relogio.dormir(120)
+        visitados.clear()
         rodar_ate(controle, lambda: controle.estado is Estado.AGUARDANDO and len(simulador.movimentos) > movimentos)
-        self.assertEqual(self._bases_visitadas(simulador, movimentos), [120, 90, 60, 30])   # volta pela outra ponta
+        self.assertEqual(visitados, ida + ida[::-1])   # a proxima ronda e igual
 
-    def test_ligar_na_ponta_nao_encerra_a_ronda_no_primeiro_ponto(self):
-        controle, simulador, _ = montar(base_inicial=150)
+    def test_placa_na_ultima_parada_e_lida_e_a_ronda_termina(self):
+        controle, simulador, _ = montar(base_placa=25, topo_placa=90)
         simulador.placa_presente = False
+        aguardar_servo = controle._aguardar_servo
+
+        def chegou():
+            aguardar_servo()
+            if controle.rota.ronda_concluida:
+                simulador.placa_presente = True   # aparece justo na ultima parada (30)
+
+        controle._aguardar_servo = chegou
         controle.escolher_modo(Modo.AUTOMATICO)
+        rodar_ate(controle, lambda: controle.ultima_confirmada is not None)
         rodar_ate(controle, lambda: controle.estado is Estado.AGUARDANDO)
-        self.assertEqual(self._bases_visitadas(simulador), [150, 120, 90, 60, 30])
+        self.assertAlmostEqual(controle.situacao().segundos_para_proxima_ronda, 120, delta=1)
 
     def test_placa_que_aparece_na_espera_e_lida_e_a_espera_continua(self):
-        controle, simulador, relogio = montar(base_placa=160, topo_placa=90)
+        controle, simulador, relogio = montar(base_placa=20, topo_placa=90)
         simulador.placa_presente = False
         controle.escolher_modo(Modo.AUTOMATICO)
-        rodar_ate(controle, lambda: controle.estado is Estado.AGUARDANDO)   # parou em 150
+        rodar_ate(controle, lambda: controle.estado is Estado.AGUARDANDO)   # parou em 30
         relogio.dormir(30)
         simulador.placa_presente = True   # carreta chegou perto da ponta durante a espera
         rodar_ate(controle, lambda: controle.ultima_confirmada is not None)
@@ -256,10 +295,9 @@ class TestRondas(unittest.TestCase):
 
 class TestPipelineLento(unittest.TestCase):
 
-    def test_parada_espera_quadros_novos_mesmo_com_fps_baixo(self):
-        # Caso da bancada (27/10): ~1,4 FPS e 4 quadros descartados apos cada movimento.
-        # Os quadros pos-movimento levam ~3,5 s, mais que a parada de 1,96 s: a parada tem
-        # de esperar quadros de verdade, senao passa pela placa sem ve-la.
+    def test_acha_e_confirma_mesmo_com_fps_baixo(self):
+        # Caso da bancada (27/10): ~1,4 FPS e 4 quadros descartados apos cada movimento. Cada
+        # correcao leva ~3,5 s, e a placa vista na borda durante o trajeto pede varias.
         parametros = dataclasses.replace(PARAMETROS, quadros_descarte_apos_movimento=4, patrulha_tempo_parada_s=1.96)
         controle, simulador, _ = montar(base_placa=95, parametros=parametros, segundos_por_quadro=0.7)
         controle.escolher_modo(Modo.AUTOMATICO)

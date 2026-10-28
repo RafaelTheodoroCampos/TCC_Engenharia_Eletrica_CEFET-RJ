@@ -11,8 +11,9 @@ base maior aparece a direita (x > 0); num angulo de topo maior, abaixo (y > 0).
 Faz o papel dos dois lados que o ControleAutonomo usa:
 - ClientePTZ: mover, mover_relativo, status (limites 0 a 180, como o Pi; o servo
   chega ao alvo na hora, o atraso e simulado pelo relogio)
-- PipelinePlacas: numero_atual e aguardar_quadro(apos, timeout); cada quadro avanca
-  o relogio virtual em `segundos_por_quadro` (~5 FPS, como no PC)
+- PipelinePlacas: numero_atual e aguardar_quadro(apos, timeout); os quadros chegam pelo
+  relogio virtual, um a cada `segundos_por_quadro` (~5 FPS, como no PC), entao o tempo
+  gasto em outras esperas (servo, passos da patrulha) tambem conta
 """
 from server_cv.ocr.formato_placa import e_placa_valida
 from server_cv.pipeline import QuadroProcessado
@@ -54,7 +55,8 @@ class SimuladorPTZ:
         self.largura_placa_px, self.altura_placa_px = largura_placa_px, altura_placa_px
         self.segundos_por_quadro = segundos_por_quadro
         self.placa_presente = True
-        self.numero_atual = 0
+        self.falha_deteccao_a_cada = 0   # >0: o detector "pisca" (perde a placa) a cada N quadros
+        self._inicio = relogio()
         self.limites = {"base": (0.0, 180.0), "topo": (0.0, 180.0)}   # o controle planeja dentro disso
         self.movimentos: list[tuple[str, str, float]] = []
         self._indice_ocr = 0
@@ -83,20 +85,21 @@ class SimuladorPTZ:
 
     # --- lado PipelinePlacas ---
 
+    @property
+    def numero_atual(self) -> int:
+        return int((self.relogio() - self._inicio) / self.segundos_por_quadro + 1e-9)
+
     def aguardar_quadro(self, apos, timeout):
         """
-        Como o pipeline real: os quadros chegam a cada `segundos_por_quadro`. Se os quadros
-        que faltam ate passar de `apos` nao chegam dentro do `timeout`, devolve None (pipeline
-        lento) e os quadros que chegaram nesse meio-tempo contam para a proxima chamada.
+        Como o pipeline real: devolve o quadro mais recente se ele for posterior a `apos`;
+        senao espera o proximo, ate `timeout` (None se nao chegar a tempo: pipeline lento).
         """
-        faltam = max(1, apos - self.numero_atual + 1)
-        if faltam * self.segundos_por_quadro > timeout:
-            chegaram = int(timeout / self.segundos_por_quadro)
-            self.relogio.dormir(timeout)
-            self.numero_atual += chegaram
-            return None
-        self.relogio.dormir(faltam * self.segundos_por_quadro)
-        self.numero_atual += faltam
+        if self.numero_atual <= apos:
+            espera = self._inicio + (apos + 1) * self.segundos_por_quadro - self.relogio()
+            if espera > timeout + 1e-9:
+                self.relogio.dormir(timeout)
+                return None
+            self.relogio.dormir(max(0.0, espera))
         return QuadroProcessado(self.numero_atual, self._leitura(), self.largura, self.altura)
 
     def centro_da_placa_em_pixels(self) -> tuple[float, float]:
@@ -108,6 +111,8 @@ class SimuladorPTZ:
     def _leitura(self) -> LeituraPlaca:
         agora = self.relogio()
         if not self.placa_presente:
+            return LeituraPlaca(agora, False, None)
+        if self.falha_deteccao_a_cada and self.numero_atual % self.falha_deteccao_a_cada == 0:
             return LeituraPlaca(agora, False, None)
 
         cx, cy = self.centro_da_placa_em_pixels()
