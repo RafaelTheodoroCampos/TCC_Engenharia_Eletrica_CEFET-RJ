@@ -22,3 +22,23 @@ export function moverRelativo(eixo, delta) {
 export function obterDeteccao() {
   return pedir("/deteccao?recorte=false");
 }
+
+export function obterControle() {
+  return pedir("/controle");
+}
+
+export function escolherModo(modo) {
+  return pedir("/controle/modo", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ modo }),
+  });
+}
+
+export function definirTempoIgnorar(minutos) {
+  return pedir("/controle/tempo-ignorar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ minutos }),
+  });
+}

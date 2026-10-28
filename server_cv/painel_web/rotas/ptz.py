@@ -1,4 +1,7 @@
-"""Movimentacao do PTZ: repassa os comandos para a API do Raspberry Pi (mesmo contrato)."""
+"""
+Movimentacao manual do PTZ (D-pad): repassa os comandos para a API do Raspberry Pi
+(mesmo contrato) e avisa o controle autonomo, que pausa o automatico.
+"""
 from flask import Blueprint, jsonify, request
 
 from ...ptz.cliente_ptz import EIXOS
@@ -23,13 +26,17 @@ def _ler_numero(campo: str) -> float:
 
 @bp.post(f"/{EIXO}")
 def mover(eixo):
-    servicos().cliente_ptz.mover(eixo, _ler_numero("angulo"))
+    angulo = _ler_numero("angulo")
+    servicos().controle.comando_manual()
+    servicos().cliente_ptz.mover(eixo, angulo)
     return {"ok": True}
 
 
 @bp.post(f"/{EIXO}/relativo")
 def mover_relativo(eixo):
-    servicos().cliente_ptz.mover_relativo(eixo, _ler_numero("delta"))
+    delta = _ler_numero("delta")
+    servicos().controle.comando_manual()
+    servicos().cliente_ptz.mover_relativo(eixo, delta)
     return {"ok": True}
 
 

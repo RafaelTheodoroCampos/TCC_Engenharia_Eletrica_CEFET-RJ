@@ -5,6 +5,12 @@ pipeline e sobe o servidor web. Rodar da raiz do repositorio:
 """
 from .. import config
 from ..captura.video_stream import VideoStream
+from ..controle.controlador_p import ControladorProporcional
+from ..controle.controle_autonomo import ControleAutonomo
+from ..controle.leituras import RegistroLeituras
+from ..controle.modo import ArbitroModo
+from ..controle.parametros import parametros_do_config
+from ..controle.patrulha import RotaPatrulha
 from ..descoberta_pi import resolver_host_do_pi
 from ..ocr.modelos.fast_plate_ocr_global import LeitorPlacaFastPlateOCR
 from ..pipeline import PipelinePlacas
@@ -28,10 +34,24 @@ def montar_servicos() -> Servicos:
         leitor=LeitorPlacaFastPlateOCR(),
         limiar_ocr=config.LIMIAR_CONFIANCA_OCR,
     )
+    cliente_ptz = ClientePTZ(base_url_pi)
+    pipeline = PipelinePlacas(video_stream, reconhecedor).iniciar()
+    parametros = parametros_do_config()
+    controle = ControleAutonomo(
+        pipeline=pipeline,
+        cliente_ptz=cliente_ptz,
+        parametros=parametros,
+        rota=RotaPatrulha.dos_parametros(parametros),
+        controlador=ControladorProporcional(parametros),
+        registro=RegistroLeituras(parametros.tempo_ignorar_placa_min),
+        arbitro=ArbitroModo(parametros.tempo_retorno_automatico_s),
+    ).iniciar()   # comeca em MANUAL: nao move nada ate o operador ligar o automatico
+
     return Servicos(
-        cliente_ptz=ClientePTZ(base_url_pi),
-        pipeline=PipelinePlacas(video_stream, reconhecedor).iniciar(),
+        cliente_ptz=cliente_ptz,
+        pipeline=pipeline,
         limiar_ocr=config.LIMIAR_CONFIANCA_OCR,
+        controle=controle,
     )
 
 

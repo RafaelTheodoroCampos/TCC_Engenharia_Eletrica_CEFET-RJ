@@ -61,6 +61,16 @@ header.card {
   font-weight: 600;
 }
 
+/* Botao do modo (Manual/Automatico) com a aparencia dos badges */
+.badge-modo {
+  cursor: pointer;
+  transition: border-color 0.12s ease;
+}
+
+.badge-modo:hover { border-color: var(--accent); }
+
+.badge-modo.ativo strong { color: var(--ok); }
+
 /* Setpoint de passo no mesmo padrao dos badges de Base/Topo, com o valor editavel */
 .badge-passo {
   cursor: text;

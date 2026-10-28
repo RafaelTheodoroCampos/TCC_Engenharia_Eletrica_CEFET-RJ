@@ -27,6 +27,11 @@ tags:
     description: Comandos para os servos do PTZ. Executados pelo Raspberry Pi.
   - name: Detecção
     description: Resultado da detecção e da leitura da placa. Só no servidor de visão computacional.
+  - name: Controle autônomo
+    description: |
+      Patrulha, centralização (controle proporcional "olha e move") e leitura da placa por votação.
+      Inicia em manual. Com o automático ligado, um comando de movimentação manual pausa o
+      automático, que volta sozinho após 2 minutos sem comandos ou ao ser religado.
   - name: Vídeo
     description: Transmissão de vídeo ao vivo.
 
@@ -184,6 +189,82 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Erro' }
 
+  /controle:
+    get:
+      tags: [Controle autônomo]
+      summary: Situação do controle autônomo
+      responses:
+        '200':
+          description: Modo, estado e última placa confirmada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SituacaoControle' }
+
+  /controle/modo:
+    post:
+      tags: [Controle autônomo]
+      summary: Liga ou desliga o automático (botão do painel)
+      description: Escolher `automatico` também desfaz uma pausa causada por movimentação manual.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [modo]
+              properties:
+                modo: { type: string, enum: [automatico, manual] }
+            example: { modo: automatico }
+      responses:
+        '200':
+          description: Situação depois da mudança
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SituacaoControle' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+
+  /controle/tempo-ignorar:
+    post:
+      tags: [Controle autônomo]
+      summary: Por quantos minutos uma placa já confirmada é ignorada
+      description: Evita ler sem parar a mesma carreta estacionada. Vale para as próximas verificações.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [minutos]
+              properties:
+                minutos: { type: number, minimum: 0 }
+            example: { minutos: 10 }
+      responses:
+        '200':
+          description: Situação depois da mudança
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SituacaoControle' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+
+  /leituras:
+    get:
+      tags: [Controle autônomo]
+      summary: Placas confirmadas pelo controle (mais recentes primeiro)
+      description: Histórico em memória (até 100). Futura ponte para o envio ao CLP.
+      parameters:
+        - name: limite
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: Lista de placas confirmadas
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/LeituraConfirmada' }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+
   /video_feed:
     get:
       tags: [Vídeo]
@@ -271,6 +352,47 @@ components:
           type: string
           nullable: true
           description: Placa recortada e ampliada (320 px de largura), em JPEG base64 (data URI).
+    PosicaoPTZ:
+      type: object
+      properties:
+        base: { type: number, description: Ângulo da base em graus }
+        topo: { type: number, description: Ângulo do topo em graus }
+    LeituraConfirmada:
+      type: object
+      properties:
+        placa: { type: string, example: LSN4I49 }
+        horario: { type: string, format: date-time }
+        votos:
+          type: integer
+          description: Menor número de leituras que concordaram em uma posição da placa
+        total_leituras: { type: integer, description: Leituras que entraram na votação }
+        posicao: { $ref: '#/components/schemas/PosicaoPTZ' }
+        leituras:
+          type: array
+          items: { type: string }
+          description: Leituras individuais do OCR usadas na votação
+    SituacaoControle:
+      type: object
+      properties:
+        modo_escolhido: { type: string, enum: [automatico, manual], description: Escolha do operador (botão) }
+        modo_efetivo:
+          type: string
+          enum: [automatico, manual]
+          description: O que vale agora; manual durante a pausa causada pelo D-pad
+        estado:
+          type: string
+          enum: [patrulha, centralizando, lendo, confirmada]
+        segundos_para_retorno:
+          type: number
+          nullable: true
+          description: Quanto falta para o automático voltar sozinho após um comando manual
+        posicao_alvo:
+          allOf: [{ $ref: '#/components/schemas/PosicaoPTZ' }]
+          nullable: true
+        ultima_confirmada:
+          allOf: [{ $ref: '#/components/schemas/LeituraConfirmada' }]
+          nullable: true
+        tempo_ignorar_placa_min: { type: number }
     Erro:
       type: object
       properties:

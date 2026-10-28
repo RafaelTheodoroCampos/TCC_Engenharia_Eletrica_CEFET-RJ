@@ -2,6 +2,11 @@
 import numpy as np
 import requests
 
+from server_cv.controle.controlador_p import ControladorProporcional
+from server_cv.controle.controle_autonomo import ControleAutonomo
+from server_cv.controle.leituras import RegistroLeituras
+from server_cv.controle.modo import ArbitroModo
+from server_cv.controle.patrulha import RotaPatrulha
 from server_cv.painel_web import criar_app
 from server_cv.painel_web.servicos import Servicos
 from server_cv.reconhecimento import LeituraPlaca
@@ -50,11 +55,31 @@ def leitura_sem_placa():
     return LeituraPlaca(1767000000.0, False, None)
 
 
-def criar_cliente_teste(cliente_ptz=None, pipeline=None):
+def criar_controle(cliente_ptz, pipeline, relogio=None):
+    """ControleAutonomo real (thread nao iniciada) sobre as dependencias falsas."""
+    from tests.test_controle_puro import PARAMETROS   # evita import circular no carregamento
+    relogio = relogio or (lambda: 1_000_000.0)
+    return ControleAutonomo(
+        pipeline=pipeline,
+        cliente_ptz=cliente_ptz,
+        parametros=PARAMETROS,
+        rota=RotaPatrulha.dos_parametros(PARAMETROS),
+        controlador=ControladorProporcional(PARAMETROS),
+        registro=RegistroLeituras(PARAMETROS.tempo_ignorar_placa_min),
+        arbitro=ArbitroModo(PARAMETROS.tempo_retorno_automatico_s),
+        relogio=relogio,
+        dormir=lambda _s: None,
+    )
+
+
+def criar_cliente_teste(cliente_ptz=None, pipeline=None, relogio=None):
+    cliente_ptz = cliente_ptz or ClientePTZFalso()
+    pipeline = pipeline or PipelineFalso()
     servicos = Servicos(
-        cliente_ptz=cliente_ptz or ClientePTZFalso(),
-        pipeline=pipeline or PipelineFalso(),
+        cliente_ptz=cliente_ptz,
+        pipeline=pipeline,
         limiar_ocr=LIMIAR_OCR,
+        controle=criar_controle(cliente_ptz, pipeline, relogio),
     )
     app = criar_app(servicos)
     app.testing = True

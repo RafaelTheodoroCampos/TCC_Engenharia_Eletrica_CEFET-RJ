@@ -3,7 +3,7 @@ import mimetypes
 from flask import Flask
 
 from .erros import registrar_tratadores
-from .rotas import deteccao, paginas, ptz
+from .rotas import controle, deteccao, paginas, ptz
 from .servicos import CHAVE_EXTENSAO, Servicos
 
 # No Windows o tipo do .js vem do registro e as vezes e "text/plain", o que faz
@@ -19,6 +19,6 @@ def criar_app(servicos: Servicos) -> Flask:
     app.extensions[CHAVE_EXTENSAO] = servicos
 
     registrar_tratadores(app)
-    for modulo in (paginas, ptz, deteccao):
+    for modulo in (paginas, ptz, deteccao, controle):
         app.register_blueprint(modulo.bp)
     return app
