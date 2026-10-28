@@ -55,6 +55,7 @@ class SimuladorPTZ:
         self.segundos_por_quadro = segundos_por_quadro
         self.placa_presente = True
         self.numero_atual = 0
+        self.limites = {"base": (0.0, 180.0), "topo": (0.0, 180.0)}   # o controle planeja dentro disso
         self.movimentos: list[tuple[str, str, float]] = []
         self._indice_ocr = 0
 
@@ -69,6 +70,10 @@ class SimuladorPTZ:
         self._definir(eixo, getattr(self, eixo) + delta)
         self.movimentos.append(("mover_relativo", eixo, delta))
         return {"ok": True}
+
+    def limitar(self, eixo, angulo):
+        minimo, maximo = self.limites[eixo]
+        return max(minimo, min(maximo, float(angulo)))
 
     def status(self):
         return {eixo: {"atual": getattr(self, eixo), "alvo": getattr(self, eixo)} for eixo in ("base", "topo")}

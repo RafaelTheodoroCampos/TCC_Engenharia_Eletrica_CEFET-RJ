@@ -43,8 +43,9 @@ paths:
       summary: Move a base (pan) para um ângulo absoluto
       description: |
         O servo caminha até o alvo em passos de 1°; a resposta volta antes do fim do movimento.
-        No servidor de visão computacional, o alvo é cortado para os limites seguros do eixo
-        (PTZ_BASE_MIN/MAX, PTZ_TOPO_MIN/MAX), em todas as rotas de movimento.
+        No servidor de visão computacional, um comando cujo alvo passaria do limite do eixo
+        (PTZ_BASE_MIN/MAX, PTZ_TOPO_MIN/MAX) é recusado com 409 e a câmera não se move. Vale
+        para todas as rotas de movimento (absolutas e relativas).
       requestBody:
         required: true
         content:
@@ -54,6 +55,7 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/ComandoAceito' }
         '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '409': { $ref: '#/components/responses/ForaDoLimite' }
         '502': { $ref: '#/components/responses/PiIndisponivel' }
 
   /base/relativo:
@@ -69,6 +71,7 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/ComandoAceito' }
         '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '409': { $ref: '#/components/responses/ForaDoLimite' }
         '502': { $ref: '#/components/responses/PiIndisponivel' }
 
   /topo:
@@ -84,6 +87,7 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/ComandoAceito' }
         '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '409': { $ref: '#/components/responses/ForaDoLimite' }
         '502': { $ref: '#/components/responses/PiIndisponivel' }
 
   /topo/relativo:
@@ -99,6 +103,7 @@ paths:
       responses:
         '200': { $ref: '#/components/responses/ComandoAceito' }
         '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+        '409': { $ref: '#/components/responses/ForaDoLimite' }
         '502': { $ref: '#/components/responses/PiIndisponivel' }
 
   /status:
@@ -419,6 +424,12 @@ components:
             type: object
             properties:
               ok: { type: boolean, example: true }
+    ForaDoLimite:
+      description: Recusado - o alvo passaria do limite do eixo; a câmera não se move
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erro' }
+          example: { ok: false, erro: "base: 155° fora do limite (30° a 150°)" }
     PiIndisponivel:
       description: O Raspberry Pi não respondeu (desligado, fora da rede ou lento)
       content:

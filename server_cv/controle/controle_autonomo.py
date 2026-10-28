@@ -341,11 +341,19 @@ class ControleAutonomo:
         return PontoPatrulha(status["base"]["atual"], status["topo"]["atual"])
 
     def _mover(self, correcao: Correcao) -> None:
-        """Manda a correcao (so os eixos != 0) e espera o Pi chegar ao alvo (status atual == alvo)."""
-        if correcao.delta_base:
-            self.cliente_ptz.mover_relativo("base", correcao.delta_base)
-        if correcao.delta_topo:
-            self.cliente_ptz.mover_relativo("topo", correcao.delta_topo)
+        """
+        Manda a correcao e espera o Pi chegar ao alvo. O controle PLANEJA dentro dos limites
+        do eixo (o ClientePTZ recusaria um alvo alem deles): se a placa esta alem do limite,
+        centraliza ate onde pode; um eixo ja no limite simplesmente nao se move.
+        """
+        alvos = self.cliente_ptz.status()
+        for eixo, delta in (("base", correcao.delta_base), ("topo", correcao.delta_topo)):
+            if not delta:
+                continue
+            atual = alvos[eixo]["alvo"]
+            alvo = self.cliente_ptz.limitar(eixo, atual + delta)
+            if alvo != atual:
+                self.cliente_ptz.mover(eixo, alvo)
         self._aguardar_servo()
 
     def _ir_para(self, ponto: PontoPatrulha) -> None:

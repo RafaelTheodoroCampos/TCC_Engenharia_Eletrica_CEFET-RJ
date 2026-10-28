@@ -11,18 +11,22 @@
 
 <div class="container py-4">
 
-  <header class="card flex-row flex-wrap align-items-center justify-content-between gap-3 px-4 py-3 mb-3">
+  <header class="card cabecalho flex-row align-items-center justify-content-between gap-3 px-4 py-3 mb-3">
     <div>
       <h1 class="h4 fw-bold mb-1">HarpiLogix</h1>
       <p class="mb-0 small text-secondary">Leitura automática de placas de carretas &middot; <a href="{{ url_for('paginas.docs') }}" target="_blank" class="link-docs">Documentação da API</a></p>
     </div>
-    <div class="d-flex flex-wrap gap-2">
-      <button type="button" class="badge-industrial badge-modo px-3 py-2 rounded-2" id="modo" title="Liga ou desliga o controle automático (patrulha e leitura)">Modo: <strong id="modo-valor">--</strong></button>
-      <span class="badge-industrial px-3 py-2 rounded-2">Estado: <strong id="estado-controle">--</strong></span>
+    <div class="badges-cabecalho">
+      <div class="grupo-badges" aria-label="Controle automático">
+      <button type="button" class="badge-industrial badge-modo px-3 py-2 rounded-2" id="modo" title="Liga ou desliga o controle automático (patrulha e leitura)">Modo: <strong class="valor-fixo" id="modo-valor">--</strong></button>
+      <span class="badge-industrial px-3 py-2 rounded-2">Estado: <strong class="valor-fixo valor-estado" id="estado-controle">--</strong></span>
       <label class="badge-industrial badge-passo px-3 py-2 rounded-2" for="tempo-ignorar" title="Por quantos minutos uma placa já confirmada é ignorada">Ignorar: <input id="tempo-ignorar" type="number" value="5" min="0" max="999"> min</label>
+      </div>
+      <div class="grupo-badges" aria-label="Câmera PTZ">
       <label class="badge-industrial badge-passo px-3 py-2 rounded-2" for="passo" title="Setpoint de passo do D-pad (1 a 45°)">Passo: <input id="passo" type="number" value="5" min="1" max="45">&deg;</label>
       <span class="badge-industrial px-3 py-2 rounded-2">Base: <strong id="base-atual">--</strong>&deg;</span>
       <span class="badge-industrial px-3 py-2 rounded-2">Topo: <strong id="topo-atual">--</strong>&deg;</span>
+      </div>
     </div>
   </header>
 

@@ -43,6 +43,45 @@ body {
 
 .link-docs:hover { text-decoration: underline; }
 
+/* Cabecalho: titulo a esquerda, badges a direita em dois grupos fixos (controle
+   automatico em cima, camera PTZ embaixo): o layout e o mesmo em qualquer largura e com
+   qualquer texto. Em telas estreitas (< 992 px) os grupos vao para baixo do titulo. */
+.cabecalho {
+  flex-wrap: wrap;
+}
+
+.cabecalho > div:first-child { flex-shrink: 0; }
+
+.badges-cabecalho {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.grupo-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+@media (min-width: 992px) {
+  .cabecalho { flex-wrap: nowrap; }
+}
+
+/* Badges com texto que muda (modo, estado) tem largura fixa: o texto mudar nao move os
+   outros badges. Largura do maior texto possivel ("Proxima ronda em 1:50"). */
+.valor-fixo {
+  display: inline-block;
+  min-width: 10ch;
+  text-align: left;
+}
+
+.valor-estado { min-width: 21ch; }
+
 header.card {
   border-top: 3px solid var(--accent);
 }

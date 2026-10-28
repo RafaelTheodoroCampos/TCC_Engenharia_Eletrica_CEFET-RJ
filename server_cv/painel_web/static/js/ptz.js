@@ -2,8 +2,8 @@
 import { moverRelativo, obterStatus } from "./api.js";
 import { log } from "./log.js";
 
-// Limites seguros de cada eixo: vêm do /status (min, max) do servidor, que também os
-// aplica a todo movimento. 0 a 180 só até a primeira consulta.
+// Limites de cada eixo: vêm do /status (min, max) do servidor, que recusa qualquer comando
+// que passaria deles. O botão desabilita quando o PRÓXIMO passo passaria do limite.
 const limites = { base: [0, 180], topo: [0, 180] };
 const PASSO_PADRAO = 5;
 const INTERVALO_STATUS_MS = 1000;
@@ -25,14 +25,15 @@ export function iniciarPTZ({ passo, posicao, botoes }) {
   const travado = { base: false, topo: false };
   let pollRapido = null;
 
-  function noLimite(eixo, sinal) {
+  function passaDoLimite(eixo, sinal) {
     const [minimo, maximo] = limites[eixo];
-    return sinal < 0 ? atual[eixo] <= minimo : atual[eixo] >= maximo;
+    const alvo = atual[eixo] + sinal * (parseInt(passo.value, 10) || PASSO_PADRAO);
+    return atual[eixo] === null || alvo < minimo || alvo > maximo;
   }
 
   function atualizarBotoes() {
     for (const { el, eixo, sinal } of botoes) {
-      el.disabled = travado[eixo] || noLimite(eixo, sinal);
+      el.disabled = travado[eixo] || passaDoLimite(eixo, sinal);
     }
   }
 
@@ -66,7 +67,7 @@ export function iniciarPTZ({ passo, posicao, botoes }) {
   // alvo (passo de 1° a cada 10 ms), então não faz sentido fatiar o movimento
   // em várias chamadas daqui.
   async function mover(eixo, sinal) {
-    if (travado[eixo] || noLimite(eixo, sinal)) return;
+    if (travado[eixo] || passaDoLimite(eixo, sinal)) return;
     travado[eixo] = true;
     atualizarBotoes();
     garantirPollRapido();

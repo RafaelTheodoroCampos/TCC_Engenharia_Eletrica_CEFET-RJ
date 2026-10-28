@@ -34,11 +34,11 @@ CONTROLE_TEMPO_MAXIMO_CENTRALIZAR_S = float(os.getenv("CONTROLE_TEMPO_MAXIMO_CEN
 CONTROLE_QUADROS_PARA_PERDER = int(os.getenv("CONTROLE_QUADROS_PARA_PERDER", "3"))
 CONTROLE_QUADROS_DESCARTE_APOS_MOVIMENTO = int(os.getenv("CONTROLE_QUADROS_DESCARTE_APOS_MOVIMENTO", "1"))
 
-# Limites SEGUROS de cada eixo (graus comandados). Regra geral: todo movimento do servidor
-# (patrulha, centralizacao e D-pad) passa pelo ClientePTZ, que corta o alvo para esta faixa.
-# Valores provisorios; ajustar ao limite mecanico real da montagem.
-PTZ_BASE_MIN = float(os.getenv("PTZ_BASE_MIN", "40"))
-PTZ_BASE_MAX = float(os.getenv("PTZ_BASE_MAX", "140"))
+# Limites de cada eixo (graus comandados), da montagem real. Regra geral: todo movimento do
+# servidor (patrulha, centralizacao e D-pad) passa pelo ClientePTZ, que RECUSA qualquer comando
+# cujo alvo passaria do limite (a camera nao se move). Topo provisorio: confirmar na montagem.
+PTZ_BASE_MIN = float(os.getenv("PTZ_BASE_MIN", "30"))
+PTZ_BASE_MAX = float(os.getenv("PTZ_BASE_MAX", "150"))
 PTZ_TOPO_MIN = float(os.getenv("PTZ_TOPO_MIN", "60"))
 PTZ_TOPO_MAX = float(os.getenv("PTZ_TOPO_MAX", "130"))
 

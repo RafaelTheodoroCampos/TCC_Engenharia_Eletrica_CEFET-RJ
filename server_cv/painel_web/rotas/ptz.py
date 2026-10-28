@@ -26,17 +26,15 @@ def _ler_numero(campo: str) -> float:
 
 @bp.post(f"/{EIXO}")
 def mover(eixo):
-    angulo = _ler_numero("angulo")
+    servicos().cliente_ptz.mover(eixo, _ler_numero("angulo"))
     servicos().controle.comando_manual()
-    servicos().cliente_ptz.mover(eixo, angulo)
     return {"ok": True}
 
 
 @bp.post(f"/{EIXO}/relativo")
 def mover_relativo(eixo):
-    delta = _ler_numero("delta")
+    servicos().cliente_ptz.mover_relativo(eixo, _ler_numero("delta"))
     servicos().controle.comando_manual()
-    servicos().cliente_ptz.mover_relativo(eixo, delta)
     return {"ok": True}
 
 
