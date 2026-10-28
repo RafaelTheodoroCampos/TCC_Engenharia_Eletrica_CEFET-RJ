@@ -2,7 +2,8 @@
 from flask import Blueprint, Response, jsonify, request
 
 from ..erros import ErroApi
-from ..serializacao import leitura_para_json, recorte_ampliado_jpeg
+from ...visualizacao import recorte_ampliado_jpeg
+from ..serializacao import leitura_para_json
 from ..servicos import servicos
 
 bp = Blueprint("deteccao", __name__)
@@ -23,7 +24,7 @@ def deteccao():
 
 @bp.get("/deteccao/recorte.jpg")
 def deteccao_recorte():
-    jpeg = recorte_ampliado_jpeg(_ultima_leitura())
+    jpeg = recorte_ampliado_jpeg(_ultima_leitura().recorte)
     if jpeg is None:
         raise ErroApi("nenhuma placa detectada no último quadro", 404)
     return Response(jpeg, mimetype="image/jpeg")

@@ -2,9 +2,7 @@
 import base64
 from datetime import datetime
 
-import cv2
-
-LARGURA_RECORTE_AMPLIADO = 320
+from ..visualizacao import recorte_ampliado_jpeg
 
 
 def _horario(instante: float) -> str:
@@ -13,16 +11,6 @@ def _horario(instante: float) -> str:
 
 def _ponto(ponto) -> dict | None:
     return {"base": ponto.base, "topo": ponto.topo} if ponto else None
-
-
-def recorte_ampliado_jpeg(leitura) -> bytes | None:
-    """Recorte da placa ampliado para LARGURA_RECORTE_AMPLIADO, mantendo a proporcao, em JPEG."""
-    if leitura.recorte is None:
-        return None
-    escala = LARGURA_RECORTE_AMPLIADO / leitura.recorte.shape[1]
-    ampliado = cv2.resize(leitura.recorte, None, fx=escala, fy=escala, interpolation=cv2.INTER_CUBIC)
-    ok, buffer = cv2.imencode(".jpg", ampliado)
-    return buffer.tobytes() if ok else None
 
 
 def leitura_para_json(leitura, limiar_ocr: float, incluir_recorte: bool = True) -> dict:
@@ -38,7 +26,7 @@ def leitura_para_json(leitura, limiar_ocr: float, incluir_recorte: bool = True) 
         "formato_valido": leitura.formato_valido,
     }
     if incluir_recorte:
-        jpeg = recorte_ampliado_jpeg(leitura)
+        jpeg = recorte_ampliado_jpeg(leitura.recorte)
         dados["recorte_ampliado"] = (
             "data:image/jpeg;base64," + base64.b64encode(jpeg).decode("ascii") if jpeg else None
         )

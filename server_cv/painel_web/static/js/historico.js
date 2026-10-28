@@ -39,7 +39,7 @@ export function iniciarHistorico({ corpo, resumo }) {
     link.target = "_blank";
     const img = document.createElement("img");
     img.src = item.imagem_url;
-    img.alt = `Detecção da placa ${item.placa}`;
+    img.alt = `Zoom digital da placa ${item.placa}`;
     img.loading = "lazy";
     link.append(img);
     return link;

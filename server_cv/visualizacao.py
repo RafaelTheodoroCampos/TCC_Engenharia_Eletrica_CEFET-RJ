@@ -68,12 +68,14 @@ class _Textos:
             frame[y1:y2, x1:x2] = cv2.cvtColor(np.asarray(trecho), cv2.COLOR_RGB2BGR)
 
 
-def reduzir_jpeg(jpeg: bytes, largura: int = 640) -> bytes:
-    """Miniatura para o historico (~40 KB em vez de ~140 KB): o PC tem pouca memoria."""
-    imagem = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
-    escala = largura / imagem.shape[1]
-    reduzida = cv2.resize(imagem, None, fx=escala, fy=escala, interpolation=cv2.INTER_AREA)
-    return cv2.imencode(".jpg", reduzida, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes()
+def recorte_ampliado_jpeg(recorte, largura: int = LARGURA_RECORTE) -> bytes | None:
+    """Zoom digital: recorte da placa ampliado para `largura`, mantendo a proporcao, em JPEG."""
+    if recorte is None or recorte.size == 0:
+        return None
+    escala = largura / recorte.shape[1]
+    ampliado = cv2.resize(recorte, None, fx=escala, fy=escala, interpolation=cv2.INTER_CUBIC)
+    ok, buffer = cv2.imencode(".jpg", ampliado, [cv2.IMWRITE_JPEG_QUALITY, 90])
+    return buffer.tobytes() if ok else None
 
 
 def desenhar_cabecalho(frame, textos):

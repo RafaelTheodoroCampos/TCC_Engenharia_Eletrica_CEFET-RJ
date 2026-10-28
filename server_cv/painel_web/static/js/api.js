@@ -18,11 +18,6 @@ export function moverRelativo(eixo, delta) {
   });
 }
 
-// Sem o recorte em base64: o painel só precisa do texto e do estado.
-export function obterDeteccao() {
-  return pedir("/deteccao?recorte=false");
-}
-
 export function obterControle() {
   return pedir("/controle");
 }

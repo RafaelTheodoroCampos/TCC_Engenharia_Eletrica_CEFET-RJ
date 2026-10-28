@@ -288,12 +288,12 @@ paths:
   /leituras/{id}/imagem.jpg:
     get:
       tags: [Controle autônomo]
-      summary: Quadro anotado no momento da confirmação (o "print" da detecção)
+      summary: Zoom digital da placa confirmada (recorte ampliado, o mais confiável da votação)
       parameters:
         - { name: id, in: path, required: true, schema: { type: integer } }
       responses:
         '200':
-          description: Miniatura JPEG (640 px de largura)
+          description: JPEG do recorte da placa (320 px de largura)
           content:
             image/jpeg:
               schema: { type: string, format: binary }

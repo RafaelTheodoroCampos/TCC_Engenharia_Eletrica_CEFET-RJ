@@ -2,14 +2,11 @@
 import { iniciarControle } from "./controle.js";
 import { iniciarHistorico } from "./historico.js";
 import { iniciarLog } from "./log.js";
-import { iniciarPlaca } from "./placa.js";
 import { iniciarPTZ } from "./ptz.js";
 
 const $ = (seletor) => document.querySelector(seletor);
 
 iniciarLog($("#log"));
-
-iniciarPlaca({ caixa: $("#placa-caixa"), texto: $("#placa-texto") });
 
 iniciarControle({
   botaoModo: $("#modo"),

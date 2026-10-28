@@ -52,7 +52,7 @@ painel_web/
 ├── static/
 │   ├── openapi.yaml   especificação da API (conferida pelos testes contra as rotas)
 │   ├── css/painel.css
-│   ├── js/            painel.js (entrada) · api.js · ptz.js · placa.js · controle.js · historico.js · log.js
+│   ├── js/            painel.js (entrada) · api.js · ptz.js · controle.js · historico.js · log.js
 │   └── vendor/        bootstrap/ e swagger-ui/ servidos localmente (a rede da planta pode não ter internet)
 └── templates/         index.html (só estrutura) · swagger.html
 ```

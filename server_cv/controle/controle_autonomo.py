@@ -29,7 +29,7 @@ from dataclasses import dataclass
 
 from .controlador_p import ControladorProporcional
 from .geometria import erro_em_pixels
-from ..visualizacao import reduzir_jpeg
+from ..visualizacao import recorte_ampliado_jpeg
 from .leituras import RegistroLeituras, RegistroPlaca
 from .modo import ArbitroModo
 from .parametros import ParametrosControle
@@ -254,6 +254,7 @@ class ControleAutonomo:
             self.estado = Estado.LENDO
             self._votacao = self.criar_votacao()
             self._confiancas = []
+            self._melhor_score, self._melhor_recorte = -1.0, None
             self._quadros_lendo = 0
             return
 
@@ -281,6 +282,9 @@ class ControleAutonomo:
         if leitura.placa_detectada and leitura.texto and leitura.formato_valido:
             self._votacao.adicionar(leitura.texto)
             self._confiancas.append(leitura.bbox.score)
+            if leitura.recorte is not None and leitura.bbox.score >= self._melhor_score:
+                # Zoom digital do historico: o recorte mais confiavel da votacao.
+                self._melhor_score, self._melhor_recorte = leitura.bbox.score, leitura.recorte
 
         if self._votacao.completa:
             resultado = self._votacao.resultado()
@@ -298,7 +302,6 @@ class ControleAutonomo:
         if self.registro.deve_ignorar(placa, agora):
             self._voltar_a_patrulha()
             return
-        quadro_anotado = getattr(self.pipeline, "ultimo_quadro_anotado", None)
         self.ultima_confirmada = LeituraConfirmada(
             placa=placa,
             horario=agora,
@@ -307,7 +310,7 @@ class ControleAutonomo:
             posicao=self.posicao_alvo,
             leituras=tuple(self._votacao.leituras),
             confianca=sum(self._confiancas) / len(self._confiancas) if self._confiancas else None,
-            imagem_jpeg=reduzir_jpeg(quadro_anotado) if quadro_anotado else None,
+            imagem_jpeg=recorte_ampliado_jpeg(self._melhor_recorte),
         )
         self.registro.registrar(self.ultima_confirmada)
         logger.info("Placa confirmada: %s (%d/%d)", placa, votos, len(self._votacao.leituras))
@@ -352,6 +355,7 @@ class ControleAutonomo:
         self._inicio_tentativa = self.relogio()
         self._votacao = self.criar_votacao()
         self._confiancas: list[float] = []
+        self._melhor_score, self._melhor_recorte = -1.0, None
 
     def _voltar_a_patrulha(self) -> None:
         """

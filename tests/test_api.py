@@ -74,7 +74,7 @@ class TestPaginas(unittest.TestCase):
 
     def test_modulos_js_sao_servidos_como_javascript(self):
         # Sem isso o navegador recusa os modulos (type="module") do painel.
-        for modulo in ("painel", "api", "log", "placa", "ptz", "controle", "historico"):
+        for modulo in ("painel", "api", "log", "ptz", "controle", "historico"):
             with self.subTest(modulo=modulo):
                 with self.cliente.get(f"/static/js/{modulo}.js") as resposta:
                     self.assertEqual(resposta.status_code, 200)
