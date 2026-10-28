@@ -2,9 +2,9 @@
 import { moverRelativo, obterStatus } from "./api.js";
 import { log } from "./log.js";
 
-// Precisam bater com o clamp de mover_base/mover_topo em servo_controller.py (no Pi).
-const LIMITE_MIN = 0;
-const LIMITE_MAX = 180;
+// Limites seguros de cada eixo: vêm do /status (min, max) do servidor, que também os
+// aplica a todo movimento. 0 a 180 só até a primeira consulta.
+const limites = { base: [0, 180], topo: [0, 180] };
 const PASSO_PADRAO = 5;
 const INTERVALO_STATUS_MS = 1000;
 // Enquanto um eixo se move, consulta /status mais rápido para liberar os botões logo que o movimento termina.
@@ -26,7 +26,8 @@ export function iniciarPTZ({ passo, posicao, botoes }) {
   let pollRapido = null;
 
   function noLimite(eixo, sinal) {
-    return sinal < 0 ? atual[eixo] <= LIMITE_MIN : atual[eixo] >= LIMITE_MAX;
+    const [minimo, maximo] = limites[eixo];
+    return sinal < 0 ? atual[eixo] <= minimo : atual[eixo] >= maximo;
   }
 
   function atualizarBotoes() {
@@ -40,6 +41,7 @@ export function iniciarPTZ({ passo, posicao, botoes }) {
       const { dados } = await obterStatus();
       for (const eixo of ["base", "topo"]) {
         atual[eixo] = dados[eixo].atual;
+        if (dados[eixo].min !== undefined) limites[eixo] = [dados[eixo].min, dados[eixo].max];
         posicao[eixo].textContent = dados[eixo].atual;
         if (dados[eixo].atual === dados[eixo].alvo) travado[eixo] = false;
       }

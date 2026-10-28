@@ -10,6 +10,7 @@ class Modo(Enum):
 
 class Estado(Enum):
     PATRULHA = "patrulha"            # percorrendo a rota, procurando uma placa candidata
+    AGUARDANDO = "aguardando"        # parado entre duas rondas, ainda observando o quadro
     CENTRALIZANDO = "centralizando"  # correcao proporcional ate a placa entrar na zona morta
     LENDO = "lendo"                  # parado, juntando leituras do OCR para a votacao
     CONFIRMADA = "confirmada"        # placa confirmada e registrada; volta a patrulha

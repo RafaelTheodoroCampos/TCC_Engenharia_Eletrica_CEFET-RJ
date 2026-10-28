@@ -22,7 +22,7 @@ class TestApiControle(unittest.TestCase):
     def test_situacao_inicial_e_manual(self):
         dados = self.cliente.get("/controle").get_json()
         self.assertEqual(list(dados), [
-            "modo_escolhido", "modo_efetivo", "estado", "segundos_para_retorno",
+            "modo_escolhido", "modo_efetivo", "estado", "segundos_para_retorno", "segundos_para_proxima_ronda",
             "posicao_alvo", "ultima_confirmada", "tempo_ignorar_placa_min",
         ])
         self.assertEqual((dados["modo_escolhido"], dados["modo_efetivo"]), ("manual", "manual"))

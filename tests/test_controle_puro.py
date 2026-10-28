@@ -19,8 +19,9 @@ PARAMETROS = ParametrosControle(
     graus_por_pixel_base=0.04, graus_por_pixel_topo=0.04,
     max_correcoes=8, tempo_maximo_centralizar_s=10, quadros_para_perder=3,
     quadros_descarte_apos_movimento=1,
+    ptz_base_min=0, ptz_base_max=180, ptz_topo_min=0, ptz_topo_max=180,
     patrulha_base_min=30, patrulha_base_max=150, patrulha_passo_graus=35,
-    patrulha_topo=90, patrulha_tempo_parada_s=1.0, patrulha_pontos=(),
+    patrulha_topo=90, patrulha_tempo_parada_s=1.0, patrulha_intervalo_s=120, patrulha_pontos=(),
     votacao_leituras=5, votacao_minimo_concordancia=3,
     tempo_ignorar_placa_min=5, tempo_retorno_automatico_s=120,
 )
@@ -109,6 +110,14 @@ class TestRotaPatrulha(unittest.TestCase):
         rota = RotaPatrulha.varredura(30, 150, 35, 90)
         rota.ponto_mais_proximo(112)
         self.assertEqual(rota.proximo().base, 120)
+
+    def test_em_uma_ponta_marca_o_fim_de_cada_varredura(self):
+        rota = RotaPatrulha([PontoPatrulha(b, 90) for b in (30, 90, 150)])
+        fins = []
+        for _ in range(7):
+            rota.proximo()
+            fins.append(rota.em_uma_ponta)
+        self.assertEqual(fins, [True, False, True, False, True, False, True])   # 30 90 150 90 30 90 150
 
     def test_um_ponto_so(self):
         rota = RotaPatrulha.varredura(90, 90, 35, 90)

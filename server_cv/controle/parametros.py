@@ -20,12 +20,19 @@ class ParametrosControle:
     quadros_para_perder: int              # quadros novos seguidos sem placa = placa perdida
     quadros_descarte_apos_movimento: int  # quadros ignorados depois que o servo chega ao alvo
 
+    # Limites seguros do PTZ (a patrulha fica dentro deles)
+    ptz_base_min: float
+    ptz_base_max: float
+    ptz_topo_min: float
+    ptz_topo_max: float
+
     # Patrulha
     patrulha_base_min: float
     patrulha_base_max: float
     patrulha_passo_graus: float
     patrulha_topo: float                  # topo fixo durante a patrulha
     patrulha_tempo_parada_s: float
+    patrulha_intervalo_s: float           # espera parada entre uma ronda e a proxima
     patrulha_pontos: tuple[PontoPatrulha, ...]  # lista manual; vazia = varredura gerada
 
     # Leitura e registro
@@ -44,6 +51,13 @@ def ler_pontos(texto: str) -> tuple[PontoPatrulha, ...]:
     return tuple(pontos)
 
 
+def limites_ptz(parametros: ParametrosControle) -> dict[str, tuple[float, float]]:
+    return {
+        "base": (parametros.ptz_base_min, parametros.ptz_base_max),
+        "topo": (parametros.ptz_topo_min, parametros.ptz_topo_max),
+    }
+
+
 def parametros_do_config() -> ParametrosControle:
     return ParametrosControle(
         kp=config.CONTROLE_KP,
@@ -55,11 +69,16 @@ def parametros_do_config() -> ParametrosControle:
         tempo_maximo_centralizar_s=config.CONTROLE_TEMPO_MAXIMO_CENTRALIZAR_S,
         quadros_para_perder=config.CONTROLE_QUADROS_PARA_PERDER,
         quadros_descarte_apos_movimento=config.CONTROLE_QUADROS_DESCARTE_APOS_MOVIMENTO,
+        ptz_base_min=config.PTZ_BASE_MIN,
+        ptz_base_max=config.PTZ_BASE_MAX,
+        ptz_topo_min=config.PTZ_TOPO_MIN,
+        ptz_topo_max=config.PTZ_TOPO_MAX,
         patrulha_base_min=config.PATRULHA_BASE_MIN,
         patrulha_base_max=config.PATRULHA_BASE_MAX,
         patrulha_passo_graus=config.PATRULHA_PASSO_GRAUS,
         patrulha_topo=config.PATRULHA_TOPO,
         patrulha_tempo_parada_s=config.PATRULHA_TEMPO_PARADA_S,
+        patrulha_intervalo_s=config.PATRULHA_INTERVALO_S,
         patrulha_pontos=ler_pontos(config.PATRULHA_PONTOS),
         votacao_leituras=config.VOTACAO_LEITURAS,
         votacao_minimo_concordancia=config.VOTACAO_MINIMO_CONCORDANCIA,

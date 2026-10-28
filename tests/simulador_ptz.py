@@ -79,8 +79,19 @@ class SimuladorPTZ:
     # --- lado PipelinePlacas ---
 
     def aguardar_quadro(self, apos, timeout):
-        self.numero_atual = max(self.numero_atual, apos) + 1
-        self.relogio.dormir(self.segundos_por_quadro)
+        """
+        Como o pipeline real: os quadros chegam a cada `segundos_por_quadro`. Se os quadros
+        que faltam ate passar de `apos` nao chegam dentro do `timeout`, devolve None (pipeline
+        lento) e os quadros que chegaram nesse meio-tempo contam para a proxima chamada.
+        """
+        faltam = max(1, apos - self.numero_atual + 1)
+        if faltam * self.segundos_por_quadro > timeout:
+            chegaram = int(timeout / self.segundos_por_quadro)
+            self.relogio.dormir(timeout)
+            self.numero_atual += chegaram
+            return None
+        self.relogio.dormir(faltam * self.segundos_por_quadro)
+        self.numero_atual += faltam
         return QuadroProcessado(self.numero_atual, self._leitura(), self.largura, self.altura)
 
     def centro_da_placa_em_pixels(self) -> tuple[float, float]:

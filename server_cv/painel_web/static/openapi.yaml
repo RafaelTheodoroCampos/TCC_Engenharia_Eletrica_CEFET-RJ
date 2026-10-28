@@ -29,7 +29,8 @@ tags:
     description: Resultado da detecção e da leitura da placa. Só no servidor de visão computacional.
   - name: Controle autônomo
     description: |
-      Patrulha, centralização (controle proporcional "olha e move") e leitura da placa por votação.
+      Patrulha em rondas (uma varredura de ponta a ponta a cada PATRULHA_INTERVALO_S, 2 min),
+      centralização (controle proporcional "olha e move") e leitura da placa por votação.
       Inicia em manual. Com o automático ligado, um comando de movimentação manual pausa o
       automático, que volta sozinho após 2 minutos sem comandos ou ao ser religado.
   - name: Vídeo
@@ -40,7 +41,10 @@ paths:
     post:
       tags: [Movimentação]
       summary: Move a base (pan) para um ângulo absoluto
-      description: O servo caminha até o alvo em passos de 1°; a resposta volta antes do fim do movimento.
+      description: |
+        O servo caminha até o alvo em passos de 1°; a resposta volta antes do fim do movimento.
+        No servidor de visão computacional, o alvo é cortado para os limites seguros do eixo
+        (PTZ_BASE_MIN/MAX, PTZ_TOPO_MIN/MAX), em todas as rotas de movimento.
       requestBody:
         required: true
         content:
@@ -300,8 +304,10 @@ components:
     PosicaoServo:
       type: object
       properties:
-        atual: { type: integer, description: Posição atual em graus }
-        alvo: { type: integer, description: Posição para onde o servo está indo }
+        atual: { type: number, description: Posição atual em graus }
+        alvo: { type: number, description: Posição para onde o servo está indo }
+        min: { type: number, description: 'Limite seguro mínimo do eixo (só no servidor de visão computacional)' }
+        max: { type: number, description: 'Limite seguro máximo do eixo (só no servidor de visão computacional)' }
     StatusPTZ:
       type: object
       properties:
@@ -381,11 +387,16 @@ components:
           description: O que vale agora; manual durante a pausa causada pelo D-pad
         estado:
           type: string
-          enum: [patrulha, centralizando, lendo, confirmada]
+          enum: [patrulha, aguardando, centralizando, lendo, confirmada]
+          description: aguardando = parado entre duas rondas da patrulha (continua observando o quadro)
         segundos_para_retorno:
           type: number
           nullable: true
           description: Quanto falta para o automático voltar sozinho após um comando manual
+        segundos_para_proxima_ronda:
+          type: number
+          nullable: true
+          description: Parado entre rondas, quanto falta para a próxima (PATRULHA_INTERVALO_S)
         posicao_alvo:
           allOf: [{ $ref: '#/components/schemas/PosicaoPTZ' }]
           nullable: true

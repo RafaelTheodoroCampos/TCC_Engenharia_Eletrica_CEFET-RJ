@@ -33,12 +33,24 @@ class RotaPatrulha:
 
     @classmethod
     def dos_parametros(cls, parametros: ParametrosControle) -> "RotaPatrulha":
-        """Lista manual (PATRULHA_PONTOS) se houver; senao, a varredura gerada."""
-        if parametros.patrulha_pontos:
-            return cls(list(parametros.patrulha_pontos))
+        """
+        Lista manual (PATRULHA_PONTOS) se houver; senao, a varredura gerada. Em ambos os
+        casos, os pontos ficam dentro dos limites seguros do PTZ (PTZ_BASE_*, PTZ_TOPO_*).
+        """
+        p = parametros
+
+        def base_segura(base):
+            return max(p.ptz_base_min, min(p.ptz_base_max, base))
+
+        def topo_seguro(topo):
+            return max(p.ptz_topo_min, min(p.ptz_topo_max, topo))
+
+        if p.patrulha_pontos:
+            pontos = [PontoPatrulha(base_segura(pt.base), topo_seguro(pt.topo)) for pt in p.patrulha_pontos]
+            return cls(list(dict.fromkeys(pontos)))   # cortar pode gerar pontos repetidos
         return cls.varredura(
-            parametros.patrulha_base_min, parametros.patrulha_base_max,
-            parametros.patrulha_passo_graus, parametros.patrulha_topo,
+            base_segura(p.patrulha_base_min), base_segura(p.patrulha_base_max),
+            p.patrulha_passo_graus, topo_seguro(p.patrulha_topo),
         )
 
     def proximo(self) -> PontoPatrulha:
@@ -51,6 +63,11 @@ class RotaPatrulha:
                 self._sentido = -self._sentido
             self._indice += self._sentido
         return self.pontos[self._indice]
+
+    @property
+    def em_uma_ponta(self) -> bool:
+        """True se o ultimo ponto devolvido e uma das pontas: a varredura atual chegou ao fim."""
+        return self._indice in (0, len(self.pontos) - 1)
 
     def ponto_mais_proximo(self, base: float) -> None:
         """

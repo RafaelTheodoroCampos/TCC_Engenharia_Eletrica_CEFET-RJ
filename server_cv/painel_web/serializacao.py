@@ -65,6 +65,9 @@ def situacao_para_json(situacao) -> dict:
         "modo_efetivo": situacao.modo_efetivo.value,
         "estado": situacao.estado.value,
         "segundos_para_retorno": round(restante, 1) if restante is not None else None,
+        "segundos_para_proxima_ronda": (
+            round(situacao.segundos_para_proxima_ronda, 1) if situacao.segundos_para_proxima_ronda is not None else None
+        ),
         "posicao_alvo": _ponto(situacao.posicao_alvo),
         "ultima_confirmada": confirmada_para_json(situacao.ultima_confirmada) if situacao.ultima_confirmada else None,
         "tempo_ignorar_placa_min": situacao.tempo_ignorar_placa_min,

@@ -5,6 +5,7 @@ import { log } from "./log.js";
 const INTERVALO_MS = 1000;
 const ESTADOS = {
   patrulha: "Patrulhando",
+  aguardando: "Próxima ronda",
   centralizando: "Centralizando",
   lendo: "Lendo placa",
   confirmada: "Placa confirmada",
@@ -18,6 +19,7 @@ function minutosSegundos(segundos) {
 function textoDoEstado(dados) {
   if (dados.modo_escolhido === "manual") return "Manual";
   if (dados.modo_efetivo === "manual") return `Pausado (${minutosSegundos(dados.segundos_para_retorno || 0)})`;
+  if (dados.estado === "aguardando") return `Próxima ronda em ${minutosSegundos(dados.segundos_para_proxima_ronda || 0)}`;
   return ESTADOS[dados.estado] || dados.estado;
 }
 

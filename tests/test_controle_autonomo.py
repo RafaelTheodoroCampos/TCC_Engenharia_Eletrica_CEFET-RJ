@@ -215,3 +215,59 @@ class TestFalhaDoPi(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRondas(unittest.TestCase):
+
+    def _bases_visitadas(self, simulador, desde=0):
+        return [m[2] for m in simulador.movimentos[desde:] if m[0] == "mover" and m[1] == "base"]
+
+    def test_uma_ronda_de_ponta_a_ponta_e_depois_espera_2_minutos(self):
+        controle, simulador, relogio = montar()
+        simulador.placa_presente = False   # patio vazio: so patrulha
+        controle.escolher_modo(Modo.AUTOMATICO)
+        rodar_ate(controle, lambda: controle.estado is Estado.AGUARDANDO)
+        self.assertEqual(self._bases_visitadas(simulador), [90, 120, 150])   # da posicao inicial ate a ponta
+        self.assertAlmostEqual(controle.situacao().segundos_para_proxima_ronda, 120)
+
+        movimentos = len(simulador.movimentos)
+        for _ in range(100):   # ~20 s parado, observando
+            controle.executar_passo()
+        self.assertEqual(len(simulador.movimentos), movimentos)
+        self.assertIs(controle.estado, Estado.AGUARDANDO)
+
+        relogio.dormir(120)
+        rodar_ate(controle, lambda: controle.estado is Estado.AGUARDANDO and len(simulador.movimentos) > movimentos)
+        self.assertEqual(self._bases_visitadas(simulador, movimentos), [120, 90, 60, 30])   # volta pela outra ponta
+
+    def test_ligar_na_ponta_nao_encerra_a_ronda_no_primeiro_ponto(self):
+        controle, simulador, _ = montar(base_inicial=150)
+        simulador.placa_presente = False
+        controle.escolher_modo(Modo.AUTOMATICO)
+        rodar_ate(controle, lambda: controle.estado is Estado.AGUARDANDO)
+        self.assertEqual(self._bases_visitadas(simulador), [150, 120, 90, 60, 30])
+
+    def test_placa_que_aparece_na_espera_e_lida_e_a_espera_continua(self):
+        controle, simulador, relogio = montar(base_placa=160, topo_placa=90)
+        simulador.placa_presente = False
+        controle.escolher_modo(Modo.AUTOMATICO)
+        rodar_ate(controle, lambda: controle.estado is Estado.AGUARDANDO)   # parou em 150
+        relogio.dormir(30)
+        simulador.placa_presente = True   # carreta chegou perto da ponta durante a espera
+        rodar_ate(controle, lambda: controle.ultima_confirmada is not None)
+        rodar_ate(controle, lambda: controle.estado is Estado.AGUARDANDO)
+        restante = controle.situacao().segundos_para_proxima_ronda
+        self.assertTrue(0 < restante < 90, restante)   # voltou a esperar so o que faltava
+
+
+class TestPipelineLento(unittest.TestCase):
+
+    def test_parada_espera_quadros_novos_mesmo_com_fps_baixo(self):
+        # Caso da bancada (27/10): ~1,4 FPS e 4 quadros descartados apos cada movimento.
+        # Os quadros pos-movimento levam ~3,5 s, mais que a parada de 1,96 s: a parada tem
+        # de esperar quadros de verdade, senao passa pela placa sem ve-la.
+        parametros = dataclasses.replace(PARAMETROS, quadros_descarte_apos_movimento=4, patrulha_tempo_parada_s=1.96)
+        controle, simulador, _ = montar(base_placa=95, parametros=parametros, segundos_por_quadro=0.7)
+        controle.escolher_modo(Modo.AUTOMATICO)
+        rodar_ate(controle, lambda: controle.ultima_confirmada is not None)
+        self.assertEqual(controle.ultima_confirmada.placa, "LSN4I49")

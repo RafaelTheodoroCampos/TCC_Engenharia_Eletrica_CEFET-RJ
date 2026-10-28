@@ -9,7 +9,7 @@ from ..controle.controlador_p import ControladorProporcional
 from ..controle.controle_autonomo import ControleAutonomo
 from ..controle.leituras import RegistroLeituras
 from ..controle.modo import ArbitroModo
-from ..controle.parametros import parametros_do_config
+from ..controle.parametros import limites_ptz, parametros_do_config
 from ..controle.patrulha import RotaPatrulha
 from ..descoberta_pi import resolver_host_do_pi
 from ..ocr.modelos.fast_plate_ocr_global import LeitorPlacaFastPlateOCR
@@ -34,9 +34,10 @@ def montar_servicos() -> Servicos:
         leitor=LeitorPlacaFastPlateOCR(),
         limiar_ocr=config.LIMIAR_CONFIANCA_OCR,
     )
-    cliente_ptz = ClientePTZ(base_url_pi)
-    pipeline = PipelinePlacas(video_stream, reconhecedor).iniciar()
     parametros = parametros_do_config()
+    # Limites seguros aplicados a todo movimento (patrulha, centralizacao e D-pad).
+    cliente_ptz = ClientePTZ(base_url_pi, limites=limites_ptz(parametros))
+    pipeline = PipelinePlacas(video_stream, reconhecedor).iniciar()
     controle = ControleAutonomo(
         pipeline=pipeline,
         cliente_ptz=cliente_ptz,
