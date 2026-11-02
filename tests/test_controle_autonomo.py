@@ -55,10 +55,11 @@ def espiar_rota(controle) -> list:
     return pedidos
 
 
-def placa_centralizada(simulador, zona_morta=PARAMETROS.zona_morta):
+def placa_na_area_util(simulador, margem=PARAMETROS.margem_leitura):
     cx, cy = simulador.centro_da_placa_em_pixels()
-    return (abs(cx - simulador.largura / 2) <= zona_morta * simulador.largura
-            and abs(cy - simulador.altura / 2) <= zona_morta * simulador.altura)
+    meia_l, meia_a = simulador.largura_placa_px / 2, simulador.altura_placa_px / 2
+    return (margem * simulador.largura <= cx - meia_l and cx + meia_l <= (1 - margem) * simulador.largura
+            and margem * simulador.altura <= cy - meia_a and cy + meia_a <= (1 - margem) * simulador.altura)
 
 
 class TestModo(unittest.TestCase):
@@ -92,26 +93,28 @@ class TestCicloCompleto(unittest.TestCase):
         controle.escolher_modo(Modo.AUTOMATICO)
         rodar_ate(controle, lambda: controle.ultima_confirmada is not None)
         self.assertEqual(controle.ultima_confirmada.placa, "LSN4I49")
-        self.assertTrue(placa_centralizada(simulador))
+        self.assertTrue(placa_na_area_util(simulador))
         self.assertEqual(controle.historico()[0].leitura.placa, "LSN4I49")
 
-    def test_placa_cortada_na_borda_e_trazida_para_o_centro(self):
-        # Base 90, placa em 115: centro a 625 px do meio -> caixa cortada na borda direita.
-        controle, simulador, _ = montar(base_placa=115, topo_placa=90)
+    def test_placa_cortada_na_borda_e_trazida_para_a_area_util(self):
+        # Ponto unico em 90, placa em 115: centro a 625 px do meio -> caixa cortada na borda direita.
+        parametros = dataclasses.replace(PARAMETROS, patrulha_pontos=ler_pontos("90:90"))
+        controle, simulador, _ = montar(base_placa=115, topo_placa=90, parametros=parametros)
         cx, _ = simulador.centro_da_placa_em_pixels()
         self.assertGreater(cx + simulador.largura_placa_px / 2, simulador.largura)
         controle.escolher_modo(Modo.AUTOMATICO)
         rodar_ate(controle, lambda: controle.ultima_confirmada is not None)
-        self.assertTrue(placa_centralizada(simulador))
+        self.assertTrue(placa_na_area_util(simulador))
 
-    def test_converge_com_graus_por_pixel_superestimado(self):
-        # Calibracao 2x maior que o real: Kp*g = 1,4, converge oscilando. Com 0,02 grau/px
-        # o campo de visao e de ~26 graus: a placa fica perto da posicao inicial (90),
-        # senao cairia entre dois pontos da patrulha (passo de 30 graus).
-        controle, simulador, _ = montar(base_placa=97, graus_por_pixel_real=0.02)
+    def test_placa_na_area_util_e_lida_sem_mover(self):
+        # Sem zoom optico, centralizar nao melhora a leitura: placa inteira longe da borda e lida
+        # onde esta, sem nenhuma correcao.
+        parametros = dataclasses.replace(PARAMETROS, patrulha_pontos=ler_pontos("90:90"))
+        controle, simulador, _ = montar(base_placa=100, topo_placa=95, parametros=parametros)
         controle.escolher_modo(Modo.AUTOMATICO)
         rodar_ate(controle, lambda: controle.ultima_confirmada is not None)
-        self.assertTrue(placa_centralizada(simulador))
+        self.assertEqual(controle.ultima_confirmada.posicao, PontoPatrulha(90, 90))
+        self.assertTrue(all(m[0] == "mover" and m[2] == 90 for m in simulador.movimentos))
 
     def test_votacao_corrige_leituras_com_erro(self):
         leituras = ["LSN4I49", "LSN4149", "L5N4I49", "LSN4I49", "LSN4I49"]
@@ -141,9 +144,11 @@ class TestPerdaEDesistencia(unittest.TestCase):
         self.assertIsNone(controle.ultima_confirmada)
 
     def test_desiste_apos_o_maximo_de_correcoes(self):
-        # Kp*g = 2,1 (graus/pixel 3x superestimado): nao converge; tem de desistir.
+        # Kp*g = 2,1 (graus/pixel 3x superestimado): nao converge; tem de desistir. A placa e larga
+        # demais para caber na area util, entao so a centralizacao poderia leva-la a leitura.
         parametros = dataclasses.replace(PARAMETROS, max_correcoes=4)
-        controle, _, _ = montar(base_placa=94, graus_por_pixel_real=0.04 / 3, parametros=parametros)
+        controle, _, _ = montar(base_placa=94, graus_por_pixel_real=0.04 / 3, parametros=parametros,
+                                largura_placa_px=1200)
         controle.escolher_modo(Modo.AUTOMATICO)
         rodar_ate(controle, lambda: controle.estado is Estado.CENTRALIZANDO)
         rodar_ate(controle, lambda: controle.estado is Estado.PATRULHA)

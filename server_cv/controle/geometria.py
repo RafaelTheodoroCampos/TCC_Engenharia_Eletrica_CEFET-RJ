@@ -25,6 +25,13 @@ def pixels_para_graus(erro: ErroImagem, graus_por_pixel_base: float, graus_por_p
     return Correcao(delta_base=erro.x * graus_por_pixel_base, delta_topo=erro.y * graus_por_pixel_topo)
 
 
+def dentro_da_area_util(caixa: BoundingBox, largura_quadro: int, altura_quadro: int, margem: float) -> bool:
+    """True se a caixa inteira esta a pelo menos `margem` (fracao do quadro) de cada borda."""
+    mx, my = margem * largura_quadro, margem * altura_quadro
+    return (caixa.x1 >= mx and caixa.x2 <= largura_quadro - mx
+            and caixa.y1 >= my and caixa.y2 <= altura_quadro - my)
+
+
 def fora_da_zona_morta(erro: ErroImagem, largura_quadro: int, altura_quadro: int, zona_morta: float) -> bool:
     """True se |x| > zona_morta * largura ou |y| > zona_morta * altura (ainda precisa corrigir)."""
     return abs(erro.x) > zona_morta * largura_quadro or abs(erro.y) > zona_morta * altura_quadro

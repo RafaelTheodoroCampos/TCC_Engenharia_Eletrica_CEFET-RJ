@@ -13,7 +13,7 @@ from server_cv.controle.tipos import Modo
 from server_cv.ptz import cliente_ptz as modulo_cliente
 from server_cv.ptz.cliente_ptz import ClientePTZ, ForaDoLimite
 from tests.falsos import criar_cliente_teste
-from tests.test_controle_autonomo import montar
+from tests.test_controle_autonomo import montar, rodar_ate
 from tests.test_controle_puro import PARAMETROS
 
 LIMITES = {"base": (30.0, 150.0), "topo": (60.0, 130.0)}
@@ -92,6 +92,19 @@ class TestControleRespeitaOsLimites(unittest.TestCase):
             controle.executar_passo()
         bases = [m[2] for m in simulador.movimentos if m[1] == "base"]
         self.assertTrue(all(30 <= b <= 150 for b in bases), bases)
+
+    def test_placa_alem_do_limite_mas_inteira_e_lida_no_limite(self):
+        # Bancada (27/10): FBI5551 a esquerda do limite da base. O OCR a lia bem, mas o controle
+        # exigia o centro, ficava preso em 30 graus tentando centralizar e desistia sem ler.
+        # Base no limite (30) e placa em 10 graus: inteira, mas a 40 px da borda (margem: 64 px).
+        controle, simulador, _ = montar(base_placa=10, topo_placa=90, base_inicial=30)
+        simulador.limites = LIMITES
+        cx, _ = simulador.centro_da_placa_em_pixels()
+        x1 = cx - simulador.largura_placa_px / 2
+        self.assertTrue(0 < x1 < PARAMETROS.margem_leitura * simulador.largura)   # inteira, mas na margem
+        controle.escolher_modo(Modo.AUTOMATICO)
+        rodar_ate(controle, lambda: controle.ultima_confirmada is not None)
+        self.assertEqual(controle.ultima_confirmada.posicao.base, 30)
 
     def test_rota_de_patrulha_fica_dentro_dos_limites(self):
         parametros = dataclasses.replace(

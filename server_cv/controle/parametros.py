@@ -10,6 +10,7 @@ class ParametrosControle:
     # Controlador proporcional
     kp: float
     zona_morta: float                     # fracao da largura/altura do quadro
+    margem_leitura: float                 # placa a essa fracao de cada borda ja pode ser lida
     passo_maximo_graus: float             # saturacao por correcao
     graus_por_pixel_base: float
     graus_por_pixel_topo: float
@@ -65,6 +66,7 @@ def parametros_do_config() -> ParametrosControle:
     return ParametrosControle(
         kp=config.CONTROLE_KP,
         zona_morta=config.CONTROLE_ZONA_MORTA,
+        margem_leitura=config.CONTROLE_MARGEM_LEITURA,
         passo_maximo_graus=config.CONTROLE_PASSO_MAXIMO_GRAUS,
         graus_por_pixel_base=config.GRAUS_POR_PIXEL_BASE,
         graus_por_pixel_topo=config.GRAUS_POR_PIXEL_TOPO,

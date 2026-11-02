@@ -15,7 +15,7 @@ from server_cv.roi.tipos import BoundingBox
 LARGURA, ALTURA = 1280, 960
 
 PARAMETROS = ParametrosControle(
-    kp=0.7, zona_morta=0.05, passo_maximo_graus=10,
+    kp=0.7, zona_morta=0.05, margem_leitura=0.05, passo_maximo_graus=10,
     graus_por_pixel_base=0.04, graus_por_pixel_topo=0.04,
     max_correcoes=8, tempo_maximo_centralizar_s=20, quadros_para_perder=3,
     quadros_descarte_apos_movimento=1,

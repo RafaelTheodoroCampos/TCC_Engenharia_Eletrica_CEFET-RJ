@@ -6,12 +6,17 @@ Controle autonomo do PTZ: maquina de estados que acha, centraliza e le a placa.
     PATRULHA --fim da ronda (ida e volta pela grade)--> AGUARDANDO
     AGUARDANDO --passou o intervalo entre rondas--> PATRULHA (proxima ronda)
     AGUARDANDO --candidata no quadro (continua observando parado)--> CENTRALIZANDO
-    CENTRALIZANDO --erro dentro da zona morta--> LENDO
+    CENTRALIZANDO --placa inteira na area util (ou no limite do eixo, sem estar cortada)--> LENDO
     CENTRALIZANDO --perdeu a placa / excedeu correcoes ou tempo--> PATRULHA
     LENDO --votacao com consenso--> CONFIRMADA --registra--> PATRULHA (proximo ponto)
-    LENDO --placa saiu da zona morta--> CENTRALIZANDO
+    LENDO --placa saiu da area util--> CENTRALIZANDO
     LENDO --sem consenso / perdeu a placa--> PATRULHA
     Placa ja confirmada ha menos de X minutos: ignorada, a patrulha segue.
+
+Sem zoom optico, centralizar nao melhora a resolucao da placa: a centralizacao so traz a placa
+para a area util (inteira, a CONTROLE_MARGEM_LEITURA de cada borda). Uma placa alem do limite de
+um eixo nunca chega la; se ela esta inteira e o eixo que falta corrigir ja esta no limite, e lida
+assim mesmo.
 
 Consome o PipelinePlacas (nao roda outro detector) e move pelo ClientePTZ. Roda numa
 thread propria; so age quando o ArbitroModo diz AUTOMATICO. Cada passo e "olha e move":
@@ -28,7 +33,7 @@ import time
 from dataclasses import dataclass
 
 from .controlador_p import ControladorProporcional
-from .geometria import erro_em_pixels
+from .geometria import dentro_da_area_util, erro_em_pixels
 from ..visualizacao import recorte_ampliado_jpeg
 from .leituras import RegistroLeituras, RegistroPlaca
 from .modo import ArbitroModo
@@ -47,6 +52,7 @@ TEMPO_MAXIMO_QUADRO_S = 2.0       # sem quadro novo nesse tempo = problema no vi
 ESPERA_APOS_ERRO_S = 1.0          # Pi ou video fora do ar: tenta de novo depois
 LEITURAS_POR_VOTO = 3             # ate 3x mais quadros que votos antes de desistir de ler
 MINIMO_QUADROS_POR_PONTO = 2      # quadros novos observados em cada ponto da patrulha
+MARGEM_MINIMA_NO_LIMITE = 0.01    # eixo no limite: basta a placa nao encostar na borda (nao cortada)
 LIMITE_EXTRA_PARADA_S = 6.0       # parada maxima = tempo configurado + isso (video lento ou parado)
 
 
@@ -240,23 +246,23 @@ class ControleAutonomo:
         return False
 
     def _passo_centralizando(self) -> None:
-        """Uma correcao proporcional por quadro novo, ate a zona morta, perda ou limite."""
+        """Uma correcao proporcional por quadro novo, ate a placa ficar pronta para ler, perda ou limite."""
         quadro = self._quadro_com_placa()
         if quadro is None:
             return
         if self._ja_lida(quadro.leitura):
             self._voltar_a_patrulha()
             return
-
-        erro = erro_em_pixels(quadro.leitura.bbox, quadro.largura, quadro.altura)
-        correcao = self.controlador.calcular(erro, quadro.largura, quadro.altura)
-        if correcao is None:
+        if self._pronta_para_ler(quadro):
             self.estado = Estado.LENDO
             self._votacao = self.criar_votacao()
             self._confiancas = []
             self._melhor_score, self._melhor_recorte = -1.0, None
             self._quadros_lendo = 0
             return
+
+        erro = erro_em_pixels(quadro.leitura.bbox, quadro.largura, quadro.altura)
+        correcao = self.controlador.calcular(erro, quadro.largura, quadro.altura)
 
         tempo_esgotado = self.relogio() - self._inicio_tentativa > self.parametros.tempo_maximo_centralizar_s
         if self._correcoes >= self.parametros.max_correcoes or tempo_esgotado:
@@ -272,9 +278,8 @@ class ControleAutonomo:
             return
         leitura = quadro.leitura
 
-        # A placa saiu do centro (carreta ainda se mexendo): volta a centralizar.
-        erro = erro_em_pixels(leitura.bbox, quadro.largura, quadro.altura)
-        if self.controlador.calcular(erro, quadro.largura, quadro.altura) is not None:
+        # A placa saiu da area util (carreta ainda se mexendo): volta a centralizar.
+        if not self._pronta_para_ler(quadro):
             self.estado = Estado.CENTRALIZANDO
             return
 
@@ -315,6 +320,21 @@ class ControleAutonomo:
         self.registro.registrar(self.ultima_confirmada)
         logger.info("Placa confirmada: %s (%d/%d)", placa, votos, len(self._votacao.leituras))
         self.estado = Estado.CONFIRMADA
+
+    def _pronta_para_ler(self, quadro) -> bool:
+        """
+        Placa inteira na area util; ou centralizada (zona morta); ou, perto da borda mas sem
+        encostar nela (nao cortada), quando a correcao que falta nao move nenhum eixo por
+        estarem no limite: a placa esta alem do alcance do PTZ e nao vai chegar mais perto.
+        """
+        caixa = quadro.leitura.bbox
+        if dentro_da_area_util(caixa, quadro.largura, quadro.altura, self.parametros.margem_leitura):
+            return True
+        if not dentro_da_area_util(caixa, quadro.largura, quadro.altura, MARGEM_MINIMA_NO_LIMITE):
+            return False
+        correcao = self.controlador.calcular(erro_em_pixels(caixa, quadro.largura, quadro.altura),
+                                             quadro.largura, quadro.altura)
+        return correcao is None or not self._alvos_da_correcao(correcao)
 
     def _e_candidata(self, leitura) -> bool:
         """
@@ -377,15 +397,21 @@ class ControleAutonomo:
         do eixo (o ClientePTZ recusaria um alvo alem deles): se a placa esta alem do limite,
         centraliza ate onde pode; um eixo ja no limite simplesmente nao se move.
         """
-        alvos = self.cliente_ptz.status()
+        for eixo, alvo in self._alvos_da_correcao(correcao).items():
+            self.cliente_ptz.mover(eixo, alvo)
+        self._aguardar_servo()
+
+    def _alvos_da_correcao(self, correcao: Correcao) -> dict[str, float]:
+        """Alvo de cada eixo que a correcao realmente move, ja dentro dos limites (vazio: nenhum)."""
+        status, alvos = self.cliente_ptz.status(), {}
         for eixo, delta in (("base", correcao.delta_base), ("topo", correcao.delta_topo)):
             if not delta:
                 continue
-            atual = alvos[eixo]["alvo"]
+            atual = status[eixo]["alvo"]
             alvo = self.cliente_ptz.limitar(eixo, atual + delta)
             if alvo != atual:
-                self.cliente_ptz.mover(eixo, alvo)
-        self._aguardar_servo()
+                alvos[eixo] = alvo
+        return alvos
 
     def _ir_para_patrulhando(self, ponto: PontoPatrulha) -> bool:
         """

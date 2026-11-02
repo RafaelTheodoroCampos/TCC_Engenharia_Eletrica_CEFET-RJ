@@ -24,6 +24,9 @@ PORTA_PAINEL = int(os.getenv("PORTA_PAINEL", "5001"))
 # (avaliacao/medir_calibracao.py) antes da sintonia.
 CONTROLE_KP = float(os.getenv("CONTROLE_KP", "0.7"))
 CONTROLE_ZONA_MORTA = float(os.getenv("CONTROLE_ZONA_MORTA", "0.05"))          # fracao do quadro
+# Placa inteira e pelo menos a essa fracao do quadro de cada borda ja pode ser lida: sem zoom
+# optico, centralizar nao melhora a resolucao, so garante a placa inteira no quadro.
+CONTROLE_MARGEM_LEITURA = float(os.getenv("CONTROLE_MARGEM_LEITURA", "0.05"))
 CONTROLE_PASSO_MAXIMO_GRAUS = float(os.getenv("CONTROLE_PASSO_MAXIMO_GRAUS", "10"))
 # Graus por pixel COM SINAL (convencao do D-pad: placa a direita pede base +, abaixo pede
 # topo +). Negativo se a calibracao mostrar o eixo invertido (a imagem do Pi e espelhada).
