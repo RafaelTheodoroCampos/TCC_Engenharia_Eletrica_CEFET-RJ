@@ -1,7 +1,8 @@
 """
 Camera PTZ virtual para testar o controle autonomo sem o Pi.
 
-Mundo simples: a placa esta num angulo fixo (base_placa, topo_placa). Dada a posicao
+Mundo simples: a placa esta num angulo fixo (base_placa, topo_placa); `outras_placas` poe
+mais placas no mundo (carretas lado a lado), cada uma com seu texto e confianca. Dada a posicao
 atual do PTZ e os graus por pixel "reais" do simulador, calcula onde a placa
 apareceria no quadro (caixa em pixels), cortando a caixa na borda quando a placa
 esta parcialmente fora (com confianca baixa, abaixo do limiar do OCR), e nada quando
@@ -15,6 +16,8 @@ Faz o papel dos dois lados que o ControleAutonomo usa:
   relogio virtual, um a cada `segundos_por_quadro` (~5 FPS, como no PC), entao o tempo
   gasto em outras esperas (servo, passos da patrulha) tambem conta
 """
+import dataclasses
+
 from server_cv.ocr.formato_placa import e_placa_valida
 from server_cv.pipeline import QuadroProcessado
 from server_cv.reconhecimento import LeituraPlaca
@@ -56,6 +59,7 @@ class SimuladorPTZ:
         self.segundos_por_quadro = segundos_por_quadro
         self.placa_presente = True
         self.falha_deteccao_a_cada = 0   # >0: o detector "pisca" (perde a placa) a cada N quadros
+        self.outras_placas: list[tuple[float, float, str, float]] = []   # (base, topo, texto, confianca)
         self._inicio = relogio()
         self.limites = {"base": (0.0, 180.0), "topo": (0.0, 180.0)}   # o controle planeja dentro disso
         self.movimentos: list[tuple[str, str, float]] = []
@@ -102,32 +106,45 @@ class SimuladorPTZ:
             self.relogio.dormir(max(0.0, espera))
         return QuadroProcessado(self.numero_atual, self._leitura(), self.largura, self.altura)
 
-    def centro_da_placa_em_pixels(self) -> tuple[float, float]:
+    def centro_da_placa_em_pixels(self, base_placa=None, topo_placa=None) -> tuple[float, float]:
+        base_placa = self.base_placa if base_placa is None else base_placa
+        topo_placa = self.topo_placa if topo_placa is None else topo_placa
         return (
-            self.largura / 2 + (self.base_placa - self.base) / self.graus_por_pixel_real,
-            self.altura / 2 + (self.topo_placa - self.topo) / self.graus_por_pixel_real,
+            self.largura / 2 + (base_placa - self.base) / self.graus_por_pixel_real,
+            self.altura / 2 + (topo_placa - self.topo) / self.graus_por_pixel_real,
         )
 
     def _leitura(self) -> LeituraPlaca:
+        """Como o ReconhecedorPlaca: os campos de cima da melhor placa, `placas` com todas."""
         agora = self.relogio()
         if not self.placa_presente:
             return LeituraPlaca(agora, False, None)
         if self.falha_deteccao_a_cada and self.numero_atual % self.falha_deteccao_a_cada == 0:
             return LeituraPlaca(agora, False, None)
 
-        cx, cy = self.centro_da_placa_em_pixels()
+        placas = [self._placa_no_quadro(agora, self.base_placa, self.topo_placa,
+                                        self._proxima_leitura_ocr, CONFIANCA_PLACA_INTEIRA)]
+        for base, topo, texto, confianca in self.outras_placas:
+            placas.append(self._placa_no_quadro(agora, base, topo, lambda t=texto: t, confianca))
+        placas = sorted((p for p in placas if p is not None), key=lambda p: p.bbox.score, reverse=True)
+        if not placas:
+            return LeituraPlaca(agora, False, None)
+        return dataclasses.replace(placas[0], placas=tuple(placas))
+
+    def _placa_no_quadro(self, agora, base_placa, topo_placa, ler_texto, confianca_inteira):
+        cx, cy = self.centro_da_placa_em_pixels(base_placa, topo_placa)
         x1, x2 = cx - self.largura_placa_px / 2, cx + self.largura_placa_px / 2
         y1, y2 = cy - self.altura_placa_px / 2, cy + self.altura_placa_px / 2
         visivel = (max(0, x1), max(0, y1), min(self.largura, x2), min(self.altura, y2))
         if visivel[2] <= visivel[0] or visivel[3] <= visivel[1]:
-            return LeituraPlaca(agora, False, None)   # totalmente fora do quadro
+            return None   # totalmente fora do quadro
 
         inteira = visivel == (x1, y1, x2, y2)
         caixa = BoundingBox(*(int(v) for v in visivel),
-                            CONFIANCA_PLACA_INTEIRA if inteira else CONFIANCA_PLACA_CORTADA, "license_plate")
+                            confianca_inteira if inteira else CONFIANCA_PLACA_CORTADA, "license_plate")
         if not inteira:
             return LeituraPlaca(agora, False, caixa)
-        texto = self._proxima_leitura_ocr()
+        texto = ler_texto()
         return LeituraPlaca(agora, True, caixa, texto=texto, formato_valido=e_placa_valida(texto))
 
     def _proxima_leitura_ocr(self) -> str:

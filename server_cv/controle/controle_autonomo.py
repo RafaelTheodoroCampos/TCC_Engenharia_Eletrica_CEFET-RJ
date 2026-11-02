@@ -18,6 +18,10 @@ para a area util (inteira, a CONTROLE_MARGEM_LEITURA de cada borda). Uma placa a
 um eixo nunca chega la; se ela esta inteira e o eixo que falta corrigir ja esta no limite, e lida
 assim mesmo.
 
+Varias placas no quadro (carretas lado a lado): a busca escolhe a melhor placa ainda nao lida,
+e a centralizacao/leitura segue a MESMA placa de um quadro para o outro (a mais proxima de onde
+ela deveria estar depois da correcao), nao a de maior confianca.
+
 Consome o PipelinePlacas (nao roda outro detector) e move pelo ClientePTZ. Roda numa
 thread propria; so age quando o ArbitroModo diz AUTOMATICO. Cada passo e "olha e move":
 mede num quadro novo, manda uma correcao, espera o servo chegar e um quadro posterior.
@@ -53,6 +57,7 @@ ESPERA_APOS_ERRO_S = 1.0          # Pi ou video fora do ar: tenta de novo depois
 LEITURAS_POR_VOTO = 3             # ate 3x mais quadros que votos antes de desistir de ler
 MINIMO_QUADROS_POR_PONTO = 2      # quadros novos observados em cada ponto da patrulha
 MARGEM_MINIMA_NO_LIMITE = 0.01    # eixo no limite: basta a placa nao encostar na borda (nao cortada)
+RAIO_RASTREIO = 0.2               # placa seguida: a mais proxima da posicao prevista, ate 20% da largura
 LIMITE_EXTRA_PARADA_S = 6.0       # parada maxima = tempo configurado + isso (video lento ou parado)
 
 
@@ -215,7 +220,7 @@ class ControleAutonomo:
             if quadro is None:
                 continue
             quadros_vistos += 1
-            if self._e_candidata(quadro.leitura):
+            if self._candidata(quadro) is not None:
                 self._iniciar_tentativa()
                 self.estado = Estado.CENTRALIZANDO
                 return
@@ -239,7 +244,7 @@ class ControleAutonomo:
     def _observar_candidata(self) -> bool:
         """Olha um quadro novo; se houver placa candidata, passa a CENTRALIZANDO."""
         quadro = self._quadro_novo()
-        if quadro is not None and self._e_candidata(quadro.leitura):
+        if quadro is not None and self._candidata(quadro) is not None:
             self._iniciar_tentativa()
             self.estado = Estado.CENTRALIZANDO
             return True
@@ -247,13 +252,13 @@ class ControleAutonomo:
 
     def _passo_centralizando(self) -> None:
         """Uma correcao proporcional por quadro novo, ate a placa ficar pronta para ler, perda ou limite."""
-        quadro = self._quadro_com_placa()
+        quadro, placa = self._quadro_com_alvo()
         if quadro is None:
             return
-        if self._ja_lida(quadro.leitura):
+        if self._ja_lida(placa):
             self._voltar_a_patrulha()
             return
-        if self._pronta_para_ler(quadro):
+        if self._pronta_para_ler(quadro, placa):
             self.estado = Estado.LENDO
             self._votacao = self.criar_votacao()
             self._confiancas = []
@@ -261,25 +266,28 @@ class ControleAutonomo:
             self._quadros_lendo = 0
             return
 
-        erro = erro_em_pixels(quadro.leitura.bbox, quadro.largura, quadro.altura)
+        erro = erro_em_pixels(placa.bbox, quadro.largura, quadro.altura)
         correcao = self.controlador.calcular(erro, quadro.largura, quadro.altura)
 
         tempo_esgotado = self.relogio() - self._inicio_tentativa > self.parametros.tempo_maximo_centralizar_s
         if self._correcoes >= self.parametros.max_correcoes or tempo_esgotado:
             self._voltar_a_patrulha()
             return
-        self._mover(correcao)
+        movidos = self._mover(correcao)
         self._correcoes += 1
+        # Onde a placa deve aparecer depois da correcao: a camera girou, a imagem andou ao contrario.
+        x, y = self._alvo_px
+        self._alvo_px = (x - movidos.get("base", 0.0) / self.parametros.graus_por_pixel_base,
+                         y - movidos.get("topo", 0.0) / self.parametros.graus_por_pixel_topo)
 
     def _passo_lendo(self) -> None:
         """Junta leituras validas na votacao; com consenso, confirma (ou ignora se ja lida)."""
-        quadro = self._quadro_com_placa()
+        quadro, leitura = self._quadro_com_alvo()
         if quadro is None:
             return
-        leitura = quadro.leitura
 
         # A placa saiu da area util (carreta ainda se mexendo): volta a centralizar.
-        if not self._pronta_para_ler(quadro):
+        if not self._pronta_para_ler(quadro, leitura):
             self.estado = Estado.CENTRALIZANDO
             return
 
@@ -321,13 +329,13 @@ class ControleAutonomo:
         logger.info("Placa confirmada: %s (%d/%d)", placa, votos, len(self._votacao.leituras))
         self.estado = Estado.CONFIRMADA
 
-    def _pronta_para_ler(self, quadro) -> bool:
+    def _pronta_para_ler(self, quadro, placa) -> bool:
         """
         Placa inteira na area util; ou centralizada (zona morta); ou, perto da borda mas sem
         encostar nela (nao cortada), quando a correcao que falta nao move nenhum eixo por
         estarem no limite: a placa esta alem do alcance do PTZ e nao vai chegar mais perto.
         """
-        caixa = quadro.leitura.bbox
+        caixa = placa.bbox
         if dentro_da_area_util(caixa, quadro.largura, quadro.altura, self.parametros.margem_leitura):
             return True
         if not dentro_da_area_util(caixa, quadro.largura, quadro.altura, MARGEM_MINIMA_NO_LIMITE):
@@ -336,37 +344,86 @@ class ControleAutonomo:
                                              quadro.largura, quadro.altura)
         return correcao is None or not self._alvos_da_correcao(correcao)
 
-    def _e_candidata(self, leitura) -> bool:
+    @staticmethod
+    def _placas(leitura) -> tuple:
+        """Todas as placas do quadro, a melhor primeiro."""
+        return leitura.placas or ((leitura,) if leitura.bbox is not None else ())
+
+    def _candidata(self, quadro):
         """
-        Qualquer caixa acima da confianca minima, salvo uma placa ja lida e reconhecida. Logo
-        depois de sair de uma placa, nada e candidato ate um quadro sem placa: no trajeto lento
-        a placa que acabou de ser lida passa cortada pela borda (sem texto, nao da para saber que
-        ja foi lida) e o controle voltaria a ela sem fim. Um quadro vazio so nao basta: o
-        detector pisca na placa cortada, entao exige `quadros_para_perder` seguidos.
+        A placa que a busca deve perseguir neste quadro (None se nenhuma). Atualiza a espera
+        pelo campo livre: um quadro vazio so nao basta (o detector pisca na placa cortada),
+        exige `quadros_para_perder` quadros seguidos sem nenhuma placa.
         """
-        if leitura.bbox is None:
+        placas = self._placas(quadro.leitura)
+        if placas:
+            self._quadros_campo_livre = 0
+        else:
             self._quadros_campo_livre += 1
             if self._quadros_campo_livre >= self.parametros.quadros_para_perder:
                 self._esperando_campo_livre = False
-            return False
-        self._quadros_campo_livre = 0
-        return not self._esperando_campo_livre and not self._ja_lida(leitura)
+        candidatas = self._filtrar_candidatas(placas)
+        return candidatas[0] if candidatas else None
+
+    def _filtrar_candidatas(self, placas) -> list:
+        """
+        Placas que valem perseguir, a melhor primeiro: qualquer uma acima da confianca minima,
+        salvo uma ja lida e reconhecida. Logo depois de sair de uma placa (ate o campo ficar
+        livre), so uma placa LEGIVEL e nova: no trajeto lento, a placa que acabou de ser lida
+        passa cortada pela borda (sem texto, nao da para saber que ja foi lida) e puxaria o
+        controle de volta sem fim; mas uma placa nova ao lado, inteira, e lida e reconhecida.
+        """
+        candidatas = [p for p in placas if not self._ja_lida(p)]
+        if self._esperando_campo_livre:
+            candidatas = [p for p in candidatas if p.texto and p.formato_valido]
+        return candidatas
+
+    def _seguir_alvo(self, quadro):
+        """
+        A placa seguida neste quadro. No primeiro quadro da tentativa, a melhor candidata (se so
+        houver placas ja lidas, uma delas, para quem chama desistir). Depois, a mais proxima da
+        posicao prevista, ate RAIO_RASTREIO da largura: outra placa no quadro nao rouba o alvo.
+        """
+        placas = self._placas(quadro.leitura)
+        if not placas:
+            return None
+        if self._alvo_px is None:
+            candidatas = self._filtrar_candidatas(placas)
+            if candidatas:
+                escolhida = candidatas[0]
+            elif all(self._ja_lida(p) for p in placas):
+                escolhida = placas[0]
+            else:
+                return None
+        else:
+            x, y = self._alvo_px
+
+            def distancia(placa):
+                cx, cy = _centro(placa.bbox)
+                return math.hypot(cx - x, cy - y)
+
+            escolhida = min(placas, key=distancia)
+            if distancia(escolhida) > RAIO_RASTREIO * quadro.largura:
+                return None
+        self._alvo_px = _centro(escolhida.bbox)
+        return escolhida
 
     def _ja_lida(self, leitura) -> bool:
         return bool(leitura.texto) and leitura.formato_valido and self.registro.deve_ignorar(
             leitura.texto, self.relogio()
         )
 
-    def _quadro_com_placa(self):
-        """Quadro novo com placa; conta os quadros sem ela e volta a patrulha ao perder."""
+    def _quadro_com_alvo(self):
+        """(quadro novo, placa seguida); conta os quadros sem ela e volta a patrulha ao perder."""
         quadro = self._quadro_novo()
-        if quadro is not None and quadro.leitura.bbox is not None:
+        placa = self._seguir_alvo(quadro) if quadro is not None else None
+        if placa is not None:
             self._quadros_sem_placa = 0
-            return quadro
+            return quadro, placa
         self._quadros_sem_placa += 1
         if self._quadros_sem_placa >= self.parametros.quadros_para_perder:
             self._voltar_a_patrulha()
-        return None
+        return None, None
 
     def _iniciar_tentativa(self) -> None:
         self._correcoes = 0
@@ -376,6 +433,7 @@ class ControleAutonomo:
         self._votacao = self.criar_votacao()
         self._confiancas: list[float] = []
         self._melhor_score, self._melhor_recorte = -1.0, None
+        self._alvo_px: tuple[float, float] | None = None   # onde a placa seguida deve aparecer
 
     def _voltar_a_patrulha(self) -> None:
         """
@@ -391,15 +449,19 @@ class ControleAutonomo:
         status = self.cliente_ptz.status()
         return PontoPatrulha(status["base"]["atual"], status["topo"]["atual"])
 
-    def _mover(self, correcao: Correcao) -> None:
+    def _mover(self, correcao: Correcao) -> dict[str, float]:
         """
         Manda a correcao e espera o Pi chegar ao alvo. O controle PLANEJA dentro dos limites
         do eixo (o ClientePTZ recusaria um alvo alem deles): se a placa esta alem do limite,
-        centraliza ate onde pode; um eixo ja no limite simplesmente nao se move.
+        centraliza ate onde pode; um eixo ja no limite simplesmente nao se move. Devolve quanto
+        cada eixo realmente girou (graus).
         """
+        status, movidos = self.cliente_ptz.status(), {}
         for eixo, alvo in self._alvos_da_correcao(correcao).items():
             self.cliente_ptz.mover(eixo, alvo)
+            movidos[eixo] = alvo - status[eixo]["alvo"]
         self._aguardar_servo()
+        return movidos
 
     def _alvos_da_correcao(self, correcao: Correcao) -> dict[str, float]:
         """Alvo de cada eixo que a correcao realmente move, ja dentro dos limites (vazio: nenhum)."""
@@ -442,7 +504,7 @@ class ControleAutonomo:
             quadro = self.pipeline.aguardar_quadro(apos=ultimo_quadro_visto, timeout=INTERVALO_PASSO_PATRULHA_S)
             if quadro is not None:
                 ultimo_quadro_visto = quadro.numero
-                if self._e_candidata(quadro.leitura):
+                if self._candidata(quadro) is not None:
                     self._aguardar_servo()   # para onde esta e mede a partir dai
                     self._iniciar_tentativa()
                     self.estado = Estado.CENTRALIZANDO
@@ -473,3 +535,7 @@ class ControleAutonomo:
         if quadro is not None:
             self._marcador_quadro = quadro.numero
         return quadro
+
+
+def _centro(caixa) -> tuple[float, float]:
+    return (caixa.x1 + caixa.x2) / 2, (caixa.y1 + caixa.y2) / 2

@@ -6,7 +6,8 @@ import numpy as np
 
 from server_cv.ocr.formato_placa import corrigir_formato, e_placa_valida
 from server_cv.pipeline import PipelinePlacas
-from server_cv.reconhecimento import LeituraPlaca
+from server_cv.reconhecimento import LeituraPlaca, ReconhecedorPlaca
+from server_cv.roi.tipos import BoundingBox
 
 
 class TestFormatoPlaca(unittest.TestCase):
@@ -27,6 +28,24 @@ class TestFormatoPlaca(unittest.TestCase):
     def test_tamanho_errado_nao_e_corrigido_nem_valido(self):
         self.assertEqual(corrigir_formato("ABC123"), "ABC123")
         self.assertFalse(e_placa_valida("ABC123"))
+
+
+class TestReconhecedor(unittest.TestCase):
+
+    def test_le_todas_as_placas_do_quadro_a_melhor_primeiro(self):
+        # Duas carretas lado a lado: o controle precisa das duas, nao so da mais confiavel.
+        caixas = [BoundingBox(10, 10, 60, 30, 0.7, "placa"), BoundingBox(100, 10, 150, 30, 0.9, "placa"),
+                  BoundingBox(200, 10, 250, 30, 0.45, "placa")]   # a ultima abaixo do limiar do OCR
+        detector = type("Det", (), {"detectar": lambda self, frame: caixas})()
+        lidas = []
+        leitor = type("Ocr", (), {"ler": lambda self, recorte: lidas.append(recorte) or "ABC1D23"})()
+        _, leitura = ReconhecedorPlaca(detector, leitor, limiar_ocr=0.5).processar(np.zeros((48, 300, 3), np.uint8))
+
+        self.assertEqual([p.bbox.score for p in leitura.placas], [0.9, 0.7, 0.45])
+        self.assertEqual(leitura.bbox.score, 0.9)   # os campos de cima (API /deteccao) sao da melhor
+        self.assertEqual(len(lidas), 2)              # OCR so nas que passam do limiar
+        self.assertTrue(leitura.placas[1].formato_valido)
+        self.assertIsNone(leitura.placas[2].texto)
 
 
 class VideoFalso:

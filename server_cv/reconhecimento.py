@@ -1,3 +1,4 @@
+import dataclasses
 import time
 from dataclasses import dataclass
 
@@ -6,10 +7,18 @@ from .ocr.leitor_placa import LeitorPlaca
 from .roi.detector import DetectorROI
 from .roi.tipos import BoundingBox
 
+# Placas lidas por quadro (as de maior confianca). Duas carretas lado a lado ja cabem; o
+# limite so evita que um quadro cheio de falsos positivos multiplique o tempo de OCR.
+MAX_PLACAS_POR_QUADRO = 4
+
 
 @dataclass
 class LeituraPlaca:
-    """Resultado do processamento de um quadro: o que a API /deteccao devolve."""
+    """
+    Resultado do processamento de um quadro: o que a API /deteccao devolve. Os campos de
+    cima sao da melhor caixa; `placas` traz todas as do quadro (a melhor primeiro), para o
+    controle poder seguir uma placa que nao e a de maior confianca.
+    """
 
     timestamp: float
     placa_detectada: bool               # melhor caixa acima do limiar do OCR
@@ -17,10 +26,11 @@ class LeituraPlaca:
     texto: str | None = None            # leitura do OCR ja com a correcao de formato
     formato_valido: bool = False        # texto no padrao de placa brasileira
     recorte: object | None = None       # imagem (BGR) da placa recortada do quadro
+    placas: tuple["LeituraPlaca", ...] = ()   # todas as placas do quadro, a melhor primeiro
 
 
 class ReconhecedorPlaca:
-    """Detecta a placa no quadro e, se a confianca passar do limiar, le o texto."""
+    """Detecta as placas do quadro e le o texto das que passam do limiar de confianca."""
 
     def __init__(self, detector: DetectorROI, leitor: LeitorPlaca, limiar_ocr: float):
         self.detector = detector
@@ -30,22 +40,23 @@ class ReconhecedorPlaca:
     def processar(self, frame) -> tuple[list[BoundingBox], LeituraPlaca]:
         boxes = self.detector.detectar(frame)
         timestamp = time.time()
-        if not boxes:
+        melhores = sorted(boxes, key=lambda box: box.score, reverse=True)[:MAX_PLACAS_POR_QUADRO]
+        placas = tuple(self._ler(frame, box, timestamp) for box in melhores)
+        if not placas:
             return boxes, LeituraPlaca(timestamp, placa_detectada=False, bbox=None)
+        return boxes, dataclasses.replace(placas[0], placas=placas)
 
-        melhor = max(boxes, key=lambda box: box.score)
-        if melhor.score < self.limiar_ocr:
-            return boxes, LeituraPlaca(timestamp, placa_detectada=False, bbox=melhor)
-
-        recorte = _recortar(frame, melhor)
+    def _ler(self, frame, box: BoundingBox, timestamp: float) -> LeituraPlaca:
+        if box.score < self.limiar_ocr:
+            return LeituraPlaca(timestamp, placa_detectada=False, bbox=box)
+        recorte = _recortar(frame, box)
         if recorte.size == 0:
-            return boxes, LeituraPlaca(timestamp, placa_detectada=False, bbox=melhor)
-
+            return LeituraPlaca(timestamp, placa_detectada=False, bbox=box)
         texto = corrigir_formato(self.leitor.ler(recorte) or "") or None
-        return boxes, LeituraPlaca(
+        return LeituraPlaca(
             timestamp,
             placa_detectada=True,
-            bbox=melhor,
+            bbox=box,
             texto=texto,
             formato_valido=bool(texto) and e_placa_valida(texto),
             recorte=recorte,

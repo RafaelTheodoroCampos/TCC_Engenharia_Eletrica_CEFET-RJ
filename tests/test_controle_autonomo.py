@@ -8,7 +8,7 @@ from server_cv.controle.leituras import RegistroLeituras
 from server_cv.controle.modo import ArbitroModo
 from server_cv.controle.patrulha import RotaPatrulha
 from server_cv.controle.parametros import ler_pontos
-from server_cv.controle.tipos import Estado, Modo, PontoPatrulha
+from server_cv.controle.tipos import Estado, LeituraConfirmada, Modo, PontoPatrulha
 from tests.simulador_ptz import RelogioVirtual, SimuladorPTZ
 from tests.test_controle_puro import PARAMETROS
 
@@ -200,6 +200,19 @@ class TestPlacaJaLida(unittest.TestCase):
         rodar_ate(controle, lambda: controle.ultima_confirmada is not None)
         rodar_ate(controle, lambda: controle.estado is Estado.AGUARDANDO, max_passos=60)
         self.assertEqual(len(controle.historico()), 1)
+
+    def test_placa_nova_ao_lado_de_uma_ja_lida_e_lida(self):
+        # Bancada (02/11): SFF3J20 ja lida e FBI5551 ao lado, no mesmo quadro. O controle so via a
+        # caixa de maior confianca (a SFF3J20, ignorada) e passava pela FBI5551 sem le-la.
+        parametros = dataclasses.replace(PARAMETROS, patrulha_pontos=ler_pontos("90:90"))
+        controle, simulador, relogio = montar(base_placa=84, topo_placa=90, texto_placa="FBI5551",
+                                              parametros=parametros)
+        simulador.outras_placas = [(95, 90, "SFF3J20", 0.95)]   # mais confiavel que a FBI5551 (0,9)
+        controle.registro.registrar(LeituraConfirmada("SFF3J20", relogio(), 5, 5, PontoPatrulha(95, 90)))
+        controle.escolher_modo(Modo.AUTOMATICO)
+        rodar_ate(controle, lambda: controle.ultima_confirmada is not None)
+        self.assertEqual(controle.ultima_confirmada.placa, "FBI5551")
+        self.assertEqual([r.leitura.placa for r in controle.historico()], ["FBI5551", "SFF3J20"])
 
     def test_volta_a_ler_depois_do_tempo_de_ignorar(self):
         controle, _, relogio = montar(base_placa=100, topo_placa=95)
