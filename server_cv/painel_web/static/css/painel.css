@@ -335,3 +335,148 @@ header.card {
 .validacao button.erro:hover, .validacao button.erro.escolhido { border-color: var(--err); color: var(--err); }
 .validacao button.acerto.escolhido { background: #dcfce7; }
 .validacao button.erro.escolhido { background: #fee2e2; }
+
+/* --- Abas do card inferior: ultimas placas / frota cadastrada --- */
+.cabecalho-abas {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.abas { display: flex; gap: 4px; }
+
+.aba {
+  padding: 4px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--painel-2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--texto-sec);
+  cursor: pointer;
+}
+
+.aba:hover { border-color: var(--accent); }
+.aba.ativa { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+.aba .contador {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 4px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.08);
+  text-align: center;
+}
+
+.aba.ativa .contador { background: rgba(255, 255, 255, 0.25); }
+
+/* Situacao da leitura em relacao a frota */
+.coluna-placa > div:first-child { display: flex; align-items: center; gap: 8px; }
+
+.selo {
+  padding: 1px 7px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+.selo-frota { background: #dbeafe; color: #1e40af; }
+.selo-corrigida { background: #fef3c7; color: #92400e; }
+.selo-revisar { background: #ffedd5; color: #c2410c; }
+.selo-nova { background: var(--painel-2); color: var(--texto-sec); border: 1px solid var(--borda); }
+
+.tabela-historico .detalhe-operador { color: var(--err); }
+
+.sugestoes { display: flex; align-items: center; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
+.sugestoes .detalhe { display: inline; }
+
+.botao-sugestao {
+  padding: 1px 8px;
+  border: 1px solid #c2410c;
+  border-radius: 6px;
+  background: #fff7ed;
+  font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+  font-size: 13px;
+  font-weight: 700;
+  color: #c2410c;
+  cursor: pointer;
+}
+
+.botao-sugestao:hover { background: #ffedd5; }
+
+/* Placa certa digitada ao marcar que o modelo errou */
+.coluna-validacao { display: flex; flex-direction: column; gap: 6px; }
+
+.placa-correta { display: flex; gap: 4px; }
+
+.placa-correta input {
+  width: 11ch;
+  padding: 3px 6px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+  font-size: 13px;
+  text-transform: uppercase;
+}
+
+.placa-correta input:focus { outline: none; border-color: var(--accent); }
+
+.placa-correta button,
+.botao-principal,
+.botao-secundario,
+.botao-remover {
+  padding: 3px 10px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: var(--painel-2);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--texto);
+  cursor: pointer;
+}
+
+.placa-correta button:hover,
+.botao-secundario:hover,
+.botao-remover:hover { border-color: var(--accent); }
+
+.botao-principal { background: var(--accent); border-color: var(--accent); color: #fff; }
+.botao-principal:hover { background: var(--accent-dim); }
+.botao-principal:disabled { opacity: 0.6; cursor: default; }
+
+.botao-remover.armado { border-color: var(--err); color: var(--err); background: #fee2e2; }
+
+/* Aba da frota */
+.frota-importar { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+
+.rotulo-campo {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--texto-sec);
+}
+
+.frota-importar textarea {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+  font-size: 13px;
+  text-transform: uppercase;
+  resize: vertical;
+}
+
+.frota-importar textarea:focus { outline: none; border-color: var(--accent); }
+
+.frota-acoes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.botao-secundario { margin: 0; }
+.frota-resultado { font-size: 12px; color: var(--texto-sec); }
+
+.tabela-frota .placa { font-size: 15px; }

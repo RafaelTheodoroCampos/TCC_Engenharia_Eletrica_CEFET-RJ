@@ -42,10 +42,28 @@ export function obterLeituras(limite) {
   return pedir(`/leituras?limite=${limite}`);
 }
 
-export function validarLeitura(id, correta) {
+// placaCorreta: só ao marcar que o modelo errou (opcional); entra na frota.
+export function validarLeitura(id, correta, placaCorreta = null) {
+  const corpo = placaCorreta ? { correta, placa_correta: placaCorreta } : { correta };
   return pedir(`/leituras/${id}/validacao`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ correta }),
+    body: JSON.stringify(corpo),
   });
+}
+
+export function obterFrota() {
+  return pedir("/frota");
+}
+
+export function importarFrota(texto) {
+  return pedir("/frota", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ texto }),
+  });
+}
+
+export function removerDaFrota(placa) {
+  return pedir(`/frota/${encodeURIComponent(placa)}`, { method: "DELETE" });
 }

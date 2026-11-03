@@ -43,6 +43,9 @@ def confirmada_para_json(confirmada) -> dict:
         "total_leituras": confirmada.total_leituras,
         "posicao": _ponto(confirmada.posicao),
         "leituras": list(confirmada.leituras),
+        "texto_lido": confirmada.texto_lido or confirmada.placa,
+        "situacao": confirmada.situacao,
+        "candidatos": list(confirmada.candidatos),
     }
 
 
@@ -52,7 +55,18 @@ def registro_para_json(registro, url_imagem: str | None) -> dict:
         "id": registro.id,
         **confirmada_para_json(registro.leitura),
         "validacao": registro.validacao,
+        "placa_correta": registro.placa_correta,
         "imagem_url": url_imagem,
+    }
+
+
+def placa_frota_para_json(placa) -> dict:
+    """PlacaFrota -> item de GET /frota."""
+    return {
+        "placa": placa.placa,
+        "origem": placa.origem,
+        "incluida_em": _horario(placa.incluida_em),
+        "confirmacoes": placa.confirmacoes,
     }
 
 

@@ -24,7 +24,7 @@ PARAMETROS = ParametrosControle(
     patrulha_topo_min=90, patrulha_topo_max=90, patrulha_passo_topo_graus=25,
     patrulha_velocidade_graus_s=20, patrulha_tempo_parada_s=1.0, patrulha_intervalo_s=120, patrulha_pontos=(),
     votacao_leituras=5, votacao_minimo_concordancia=3,
-    tempo_ignorar_placa_min=5, tempo_retorno_automatico_s=120,
+    tempo_ignorar_placa_min=5, tempo_retorno_automatico_s=120, frota_confianca_caractere_max=0.9,
 )
 
 

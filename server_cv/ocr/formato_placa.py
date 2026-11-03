@@ -33,3 +33,13 @@ def corrigir_formato(texto: str) -> str:
 
 def e_placa_valida(texto: str) -> bool:
     return bool(PADRAO_PLACA.match(texto))
+
+
+def normalizar_digitada(texto: str) -> str | None:
+    """
+    Placa digitada pelo operador (importação da frota, correção no histórico): aceita
+    "fbi-5551" ou "FBI 5551". Não troca letra por número: quem digitou é a referência.
+    None se não for uma placa válida.
+    """
+    placa = re.sub(r"[\s\-.]", "", str(texto)).upper()
+    return placa if e_placa_valida(placa) else None

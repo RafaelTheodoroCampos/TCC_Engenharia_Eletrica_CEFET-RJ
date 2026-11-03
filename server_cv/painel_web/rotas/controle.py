@@ -9,8 +9,10 @@ Controle autonomo do PTZ e historico de placas pela API.
     GET  /leituras?limite=5             placas confirmadas (mais recentes primeiro) e o resumo
                                         da validacao do operador (futura ponte para o CLP)
     GET  /leituras/<id>/imagem.jpg      "print" da deteccao no momento da confirmacao
-    POST /leituras/<id>/validacao       {"correta": true | false | null}  (o operador avalia
-                                        se o modelo acertou; null desfaz)
+    POST /leituras/<id>/validacao       {"correta": true | false | null, "placa_correta": "..."}
+                                        (o operador avalia se o modelo acertou; null desfaz; ao
+                                        marcar false pode digitar a placa certa). A validação
+                                        alimenta a frota de placas recorrentes (rotas/frota.py)
 
 As rotas manuais do D-pad (rotas/ptz.py) chamam controle.comando_manual(), que pausa o
 automatico por TEMPO_RETORNO_AUTOMATICO_S.
@@ -18,6 +20,7 @@ automatico por TEMPO_RETORNO_AUTOMATICO_S.
 from flask import Blueprint, Response, jsonify, request, url_for
 
 from ...controle.tipos import Modo
+from ...ocr.formato_placa import normalizar_digitada
 from ..erros import ErroApi
 from ..serializacao import registro_para_json, situacao_para_json
 from ..servicos import servicos
@@ -96,5 +99,13 @@ def validar_leitura(id_registro):
     dados = request.get_json(silent=True)
     if not isinstance(dados, dict) or "correta" not in dados or dados["correta"] not in (True, False, None):
         raise ErroApi("campo 'correta' deve ser true, false ou null")
+    placa_correta = dados.get("placa_correta")
+    if placa_correta:
+        if dados["correta"] is not False:
+            raise ErroApi("'placa_correta' só vale quando 'correta' é false")
+        placa_correta = normalizar_digitada(placa_correta)
+        if placa_correta is None:
+            raise ErroApi("'placa_correta' não é uma placa válida (ex.: ABC1234 ou ABC1D23)")
     _registro_ou_404(id_registro)
-    return jsonify(_registro_json(servicos().controle.registro.validar(id_registro, dados["correta"])))
+    registro = servicos().controle.registro.validar(id_registro, dados["correta"], placa_correta or None)
+    return jsonify(_registro_json(registro))

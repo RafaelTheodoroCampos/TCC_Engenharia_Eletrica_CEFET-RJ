@@ -214,6 +214,20 @@ class TestPlacaJaLida(unittest.TestCase):
         self.assertEqual(controle.ultima_confirmada.placa, "FBI5551")
         self.assertEqual([r.leitura.placa for r in controle.historico()], ["FBI5551", "SFF3J20"])
 
+    def test_caractere_lido_com_duvida_e_corrigido_pela_frota_e_a_placa_e_ignorada(self):
+        # FBI5551 na frota; o OCR troca o B por E, com pouca certeza nessa posição.
+        parametros = dataclasses.replace(PARAMETROS, patrulha_pontos=ler_pontos("90:90"))
+        controle, simulador, _ = montar(base_placa=95, topo_placa=90, texto_placa="FEI5551", parametros=parametros)
+        simulador.confiancas_ocr = (0.99, 0.62, 0.99, 0.99, 0.99, 0.99, 0.99)
+        controle.registro.frota.importar(["FBI5551"])
+        controle.escolher_modo(Modo.AUTOMATICO)
+        rodar_ate(controle, lambda: controle.ultima_confirmada is not None)
+        confirmada = controle.ultima_confirmada
+        self.assertEqual((confirmada.placa, confirmada.texto_lido, confirmada.situacao), ("FBI5551", "FEI5551", "corrigida"))
+        for _ in range(100):   # continua vendo "FEI5551": é a mesma carreta, já registrada
+            controle.executar_passo()
+        self.assertEqual(len(controle.historico()), 1)
+
     def test_volta_a_ler_depois_do_tempo_de_ignorar(self):
         controle, _, relogio = montar(base_placa=100, topo_placa=95)
         controle.definir_tempo_ignorar(1)

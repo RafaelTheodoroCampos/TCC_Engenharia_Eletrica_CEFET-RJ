@@ -44,6 +44,8 @@ class ParametrosControle:
     votacao_minimo_concordancia: int
     tempo_ignorar_placa_min: float        # alteravel pelo operador em tempo de execucao
     tempo_retorno_automatico_s: float     # sem comandos manuais por esse tempo = volta ao automatico
+    # Resolucao pela frota: caractere com certeza do OCR abaixo disso conta como lido com duvida.
+    frota_confianca_caractere_max: float = 0.9
 
 
 def ler_pontos(texto: str) -> tuple[PontoPatrulha, ...]:
@@ -92,4 +94,5 @@ def parametros_do_config() -> ParametrosControle:
         votacao_minimo_concordancia=config.VOTACAO_MINIMO_CONCORDANCIA,
         tempo_ignorar_placa_min=config.TEMPO_IGNORAR_PLACA_MIN,
         tempo_retorno_automatico_s=config.TEMPO_RETORNO_AUTOMATICO_S,
+        frota_confianca_caractere_max=config.FROTA_CONFIANCA_CARACTERE_MAX,
     )

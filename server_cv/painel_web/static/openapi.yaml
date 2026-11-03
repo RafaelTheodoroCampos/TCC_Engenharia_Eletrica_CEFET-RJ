@@ -34,6 +34,12 @@ tags:
       centralização (controle proporcional "olha e move") e leitura da placa por votação.
       Inicia em manual. Com o automático ligado, um comando de movimentação manual pausa o
       automático, que volta sozinho após 2 minutos sem comandos ou ao ser religado.
+  - name: Frota
+    description: |
+      Frota de placas recorrentes: as carretas que voltam ao ciclo logístico. Entram por
+      importação ou pela validação do operador no histórico. Uma leitura a um caractere de uma
+      placa da frota é corrigida automaticamente só quando a troca é visualmente parecida e o OCR
+      leu aquele caractere com pouca certeza; nos demais casos, a placa da frota é sugerida ao operador.
   - name: Vídeo
     description: Transmissão de vídeo ao vivo.
 
@@ -318,7 +324,14 @@ paths:
               required: [correta]
               properties:
                 correta: { type: boolean, nullable: true, description: 'true = acertou, false = errou, null = desfaz' }
-            example: { correta: true }
+                placa_correta:
+                  type: string
+                  description: |
+                    Só com correta = false: a placa verdadeira, digitada pelo operador (aceita
+                    "FBI-5551" ou "fbi 5551"). Entra na frota de placas recorrentes.
+            examples:
+              acertou: { value: { correta: true } }
+              errou_com_placa_correta: { value: { correta: false, placa_correta: FBI5551 } }
       responses:
         '200':
           description: Leitura com a validação gravada
@@ -328,6 +341,70 @@ paths:
         '400': { $ref: '#/components/responses/RequisicaoInvalida' }
         '404':
           description: Leitura inexistente ou já fora do histórico
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erro' }
+
+  /frota:
+    get:
+      tags: [Frota]
+      summary: Placas cadastradas na frota
+      responses:
+        '200':
+          description: Frota em ordem alfabética
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: { type: integer }
+                  placas:
+                    type: array
+                    items: { $ref: '#/components/schemas/PlacaFrota' }
+    post:
+      tags: [Frota]
+      summary: Importa placas para a frota
+      description: Formato inválido é recusado (lista `invalidas`); placas já cadastradas são ignoradas.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                placas: { type: array, items: { type: string } }
+                texto: { type: string, description: 'Uma placa por linha, ou separadas por vírgula ou ponto e vírgula' }
+            examples:
+              lista: { value: { placas: [FBI5551, SFF3J20] } }
+              texto: { value: { texto: "FBI-5551\nSFF3J20" } }
+      responses:
+        '200':
+          description: Resultado da importação
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  adicionadas: { type: array, items: { type: string } }
+                  ja_existiam: { type: array, items: { type: string } }
+                  invalidas: { type: array, items: { type: string } }
+                  total: { type: integer, description: Placas na frota depois da importação }
+        '400': { $ref: '#/components/responses/RequisicaoInvalida' }
+
+  /frota/{placa}:
+    delete:
+      tags: [Frota]
+      summary: Remove uma placa da frota
+      parameters:
+        - { name: placa, in: path, required: true, schema: { type: string }, example: FBI5551 }
+      responses:
+        '200':
+          description: Placa removida
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ComandoAceito' }
+        '404':
+          description: Placa não está na frota
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Erro' }
@@ -444,6 +521,28 @@ components:
           type: array
           items: { type: string }
           description: Leituras individuais do OCR usadas na votação
+        texto_lido:
+          type: string
+          description: Resultado da votação; difere de `placa` quando a frota corrigiu a leitura
+          example: FEI5551
+        situacao:
+          type: string
+          enum: [da_frota, corrigida, a_revisar, nova]
+          description: |
+            Resolução pela frota: `da_frota` (placa cadastrada), `corrigida` (um caractere lido com
+            dúvida trocado pela placa da frota), `a_revisar` (há placas da frota próximas, ver
+            `candidatos`), `nova` (nada próximo na frota)
+        candidatos:
+          type: array
+          items: { type: string }
+          description: Placas da frota próximas da leitura (sugestões ao operador)
+    PlacaFrota:
+      type: object
+      properties:
+        placa: { type: string, example: FBI5551 }
+        origem: { type: string, enum: [importacao, validacao] }
+        incluida_em: { type: string, format: date-time }
+        confirmacoes: { type: integer, description: Validações do operador que apontam para esta placa }
     RegistroPlaca:
       description: Placa confirmada no histórico, com a validação do operador
       allOf:
@@ -457,10 +556,14 @@ components:
               type: boolean
               nullable: true
               description: 'Operador: true = o modelo acertou, false = errou, null = não avaliou'
+            placa_correta:
+              type: string
+              nullable: true
+              description: Placa verdadeira digitada pelo operador ao marcar que o modelo errou
             imagem_url:
               type: string
               nullable: true
-              description: URL do quadro anotado no momento da confirmação
+              description: URL do zoom digital da placa no momento da confirmação
     SituacaoControle:
       type: object
       properties:

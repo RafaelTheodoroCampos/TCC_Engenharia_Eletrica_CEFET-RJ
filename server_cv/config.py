@@ -68,3 +68,9 @@ VOTACAO_LEITURAS = int(os.getenv("VOTACAO_LEITURAS", "5"))
 VOTACAO_MINIMO_CONCORDANCIA = int(os.getenv("VOTACAO_MINIMO_CONCORDANCIA", "3"))
 TEMPO_IGNORAR_PLACA_MIN = float(os.getenv("TEMPO_IGNORAR_PLACA_MIN", "5"))       # alteravel pelo operador
 TEMPO_RETORNO_AUTOMATICO_S = float(os.getenv("TEMPO_RETORNO_AUTOMATICO_S", "120"))
+
+# --- Histórico e frota de placas recorrentes (SQLite, fora do Git) ---
+BANCO_DADOS_CAMINHO = os.getenv("BANCO_DADOS_CAMINHO", str(Path(__file__).resolve().parent / "dados" / "harpilogix.db"))
+# Correção automática pela frota: um caractere conta como lido com dúvida abaixo desta certeza do
+# OCR. Valor calibrado nas placas de teste do RodoSol (avaliacao/calibrar_confianca_caractere.py).
+FROTA_CONFIANCA_CARACTERE_MAX = float(os.getenv("FROTA_CONFIANCA_CARACTERE_MAX", "0.9"))

@@ -60,6 +60,7 @@ class SimuladorPTZ:
         self.placa_presente = True
         self.falha_deteccao_a_cada = 0   # >0: o detector "pisca" (perde a placa) a cada N quadros
         self.outras_placas: list[tuple[float, float, str, float]] = []   # (base, topo, texto, confianca)
+        self.confiancas_ocr: tuple[float, ...] | None = None   # certeza do OCR por caractere (placa principal)
         self._inicio = relogio()
         self.limites = {"base": (0.0, 180.0), "topo": (0.0, 180.0)}   # o controle planeja dentro disso
         self.movimentos: list[tuple[str, str, float]] = []
@@ -123,7 +124,7 @@ class SimuladorPTZ:
             return LeituraPlaca(agora, False, None)
 
         placas = [self._placa_no_quadro(agora, self.base_placa, self.topo_placa,
-                                        self._proxima_leitura_ocr, CONFIANCA_PLACA_INTEIRA)]
+                                        self._proxima_leitura_ocr, CONFIANCA_PLACA_INTEIRA, self.confiancas_ocr)]
         for base, topo, texto, confianca in self.outras_placas:
             placas.append(self._placa_no_quadro(agora, base, topo, lambda t=texto: t, confianca))
         placas = sorted((p for p in placas if p is not None), key=lambda p: p.bbox.score, reverse=True)
@@ -131,7 +132,7 @@ class SimuladorPTZ:
             return LeituraPlaca(agora, False, None)
         return dataclasses.replace(placas[0], placas=tuple(placas))
 
-    def _placa_no_quadro(self, agora, base_placa, topo_placa, ler_texto, confianca_inteira):
+    def _placa_no_quadro(self, agora, base_placa, topo_placa, ler_texto, confianca_inteira, confiancas_ocr=None):
         cx, cy = self.centro_da_placa_em_pixels(base_placa, topo_placa)
         x1, x2 = cx - self.largura_placa_px / 2, cx + self.largura_placa_px / 2
         y1, y2 = cy - self.altura_placa_px / 2, cy + self.altura_placa_px / 2
@@ -145,7 +146,8 @@ class SimuladorPTZ:
         if not inteira:
             return LeituraPlaca(agora, False, caixa)
         texto = ler_texto()
-        return LeituraPlaca(agora, True, caixa, texto=texto, formato_valido=e_placa_valida(texto))
+        return LeituraPlaca(agora, True, caixa, texto=texto, formato_valido=e_placa_valida(texto),
+                            confiancas=confiancas_ocr if confiancas_ocr and len(confiancas_ocr) == len(texto) else None)
 
     def _proxima_leitura_ocr(self) -> str:
         if not self.leituras_ocr:

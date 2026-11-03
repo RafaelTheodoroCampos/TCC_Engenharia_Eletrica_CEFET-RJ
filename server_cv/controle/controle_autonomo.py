@@ -8,7 +8,7 @@ Controle autonomo do PTZ: maquina de estados que acha, centraliza e le a placa.
     AGUARDANDO --candidata no quadro (continua observando parado)--> CENTRALIZANDO
     CENTRALIZANDO --placa inteira na area util (ou no limite do eixo, sem estar cortada)--> LENDO
     CENTRALIZANDO --perdeu a placa / excedeu correcoes ou tempo--> PATRULHA
-    LENDO --votacao com consenso--> CONFIRMADA --registra--> PATRULHA (proximo ponto)
+    LENDO --votacao com consenso--> resolucao pela frota --> CONFIRMADA --registra--> PATRULHA
     LENDO --placa saiu da area util--> CENTRALIZANDO
     LENDO --sem consenso / perdeu a placa--> PATRULHA
     Placa ja confirmada ha menos de X minutos: ignorada, a patrulha segue.
@@ -44,7 +44,8 @@ from .modo import ArbitroModo
 from .parametros import ParametrosControle
 from .patrulha import RotaPatrulha
 from .tipos import Correcao, Estado, LeituraConfirmada, Modo, PontoPatrulha
-from .votacao import VotacaoPlaca
+from .votacao import ResultadoVotacao, VotacaoPlaca
+from ..placas.resolucao import ResolvedorPlaca
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +88,7 @@ class ControleAutonomo:
         registro: RegistroLeituras,
         arbitro: ArbitroModo,
         criar_votacao=None,            # fabrica de VotacaoPlaca (substituivel nos testes)
+        resolvedor: ResolvedorPlaca | None = None,   # leitura x frota de placas recorrentes
         relogio=time.time,
         dormir=time.sleep,
     ):
@@ -97,6 +99,7 @@ class ControleAutonomo:
         self.controlador = controlador
         self.registro = registro
         self.arbitro = arbitro
+        self.resolvedor = resolvedor or ResolvedorPlaca(registro.frota, parametros.frota_confianca_caractere_max)
         self.criar_votacao = criar_votacao or (
             lambda: VotacaoPlaca(parametros.votacao_leituras, parametros.votacao_minimo_concordancia)
         )
@@ -293,16 +296,16 @@ class ControleAutonomo:
 
         self._quadros_lendo += 1
         if leitura.placa_detectada and leitura.texto and leitura.formato_valido:
-            self._votacao.adicionar(leitura.texto)
+            self._votacao.adicionar(leitura.texto, leitura.confiancas)
             self._confiancas.append(leitura.bbox.score)
             if leitura.recorte is not None and leitura.bbox.score >= self._melhor_score:
                 # Zoom digital do historico: o recorte mais confiavel da votacao.
                 self._melhor_score, self._melhor_recorte = leitura.bbox.score, leitura.recorte
 
         if self._votacao.completa:
-            resultado = self._votacao.resultado()
+            resultado = self._votacao.detalhes()
             if resultado is not None:
-                self._confirmar(*resultado)
+                self._confirmar(resultado)
             else:
                 self._voltar_a_patrulha()
         elif self._quadros_lendo >= LEITURAS_POR_VOTO * self._votacao.total_leituras:
@@ -310,23 +313,33 @@ class ControleAutonomo:
 
     # --- Auxiliares ---
 
-    def _confirmar(self, placa: str, votos: int) -> None:
+    def _confirmar(self, votacao: ResultadoVotacao) -> None:
+        """
+        Resolve a placa votada contra a frota (pode corrigir um caractere lido com duvida, ver
+        placas/resolucao.py) e registra a placa resolvida, salvo se ela ja foi lida ha pouco.
+        """
         agora = self.relogio()
+        resolucao = self.resolvedor.resolver(votacao.placa, votacao.confiancas)
+        placa = resolucao.placa
         if self.registro.deve_ignorar(placa, agora):
             self._voltar_a_patrulha()
             return
         self.ultima_confirmada = LeituraConfirmada(
             placa=placa,
             horario=agora,
-            votos=votos,
+            votos=votacao.votos,
             total_leituras=len(self._votacao.leituras),
             posicao=self.posicao_alvo,
             leituras=tuple(self._votacao.leituras),
             confianca=sum(self._confiancas) / len(self._confiancas) if self._confiancas else None,
             imagem_jpeg=recorte_ampliado_jpeg(self._melhor_recorte),
+            texto_lido=resolucao.texto_lido,
+            situacao=resolucao.situacao.value,
+            candidatos=resolucao.candidatos,
         )
         self.registro.registrar(self.ultima_confirmada)
-        logger.info("Placa confirmada: %s (%d/%d)", placa, votos, len(self._votacao.leituras))
+        logger.info("Placa confirmada: %s (lida %s, %s, %d/%d)", placa, resolucao.texto_lido,
+                    resolucao.situacao.value, votacao.votos, len(self._votacao.leituras))
         self.estado = Estado.CONFIRMADA
 
     def _pronta_para_ler(self, quadro, placa) -> bool:
@@ -409,9 +422,12 @@ class ControleAutonomo:
         return escolhida
 
     def _ja_lida(self, leitura) -> bool:
-        return bool(leitura.texto) and leitura.formato_valido and self.registro.deve_ignorar(
-            leitura.texto, self.relogio()
-        )
+        """Placa lida e reconhecida como uma ja registrada ha pouco (inclusive pela correcao da frota)."""
+        if not (leitura.texto and leitura.formato_valido):
+            return False
+        placa = self.resolvedor.resolver(leitura.texto, leitura.confiancas).placa
+        agora = self.relogio()
+        return self.registro.deve_ignorar(placa, agora) or self.registro.deve_ignorar(leitura.texto, agora)
 
     def _quadro_com_alvo(self):
         """(quadro novo, placa seguida); conta os quadros sem ela e volta a patrulha ao perder."""

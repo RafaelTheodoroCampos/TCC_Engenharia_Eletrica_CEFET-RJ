@@ -20,6 +20,14 @@ class LeitorPlacaFastPlateOCR(LeitorPlaca):
     def ler(self, imagem_recortada) -> str | None:
         return self.ler_varias([imagem_recortada])[0]
 
+    def ler_com_confianca(self, imagem_recortada) -> tuple[str | None, tuple[float, ...] | None]:
+        imagem = cv2.cvtColor(imagem_recortada, self._conversao_cor)
+        predicao = self.modelo.run([imagem], return_confidence=True)[0]
+        if not predicao.plate:
+            return None, None
+        # char_probs cobre todas as posições do modelo (10); as do fim são preenchimento.
+        return predicao.plate, tuple(float(p) for p in predicao.char_probs[:len(predicao.plate)])
+
     def ler_varias(self, imagens_recortadas) -> list[str | None]:
         imagens = [cv2.cvtColor(imagem, self._conversao_cor) for imagem in imagens_recortadas]
         predicoes = self.modelo.run(imagens)

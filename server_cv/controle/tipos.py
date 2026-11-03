@@ -52,3 +52,8 @@ class LeituraConfirmada:
     leituras: tuple[str, ...] = field(default_factory=tuple)
     confianca: float | None = None   # confianca media do detector nas leituras da votacao
     imagem_jpeg: bytes | None = field(default=None, repr=False)   # zoom digital da placa (recorte ampliado)
+    # Resolucao pela frota (placas/resolucao.py): `placa` e o que foi registrado; `texto_lido`,
+    # o resultado da votacao (difere de `placa` quando a frota corrigiu a leitura).
+    texto_lido: str | None = None
+    situacao: str = "nova"           # da_frota | corrigida | a_revisar | nova
+    candidatos: tuple[str, ...] = ()   # placas da frota proximas (sugestoes ao operador)

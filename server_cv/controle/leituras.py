@@ -1,74 +1,126 @@
-"""Historico de placas confirmadas, validacao do operador e a janela em que uma placa ja lida e ignorada."""
-import threading
-from collections import deque
+"""
+Histórico de placas confirmadas (SQLite), validação do operador e a janela em que uma placa
+já lida é ignorada. A validação alimenta a frota de placas recorrentes (placas/frota.py):
+✓ confirma a placa registrada; ✗ com a placa correta digitada confirma a placa digitada.
+"""
 from dataclasses import dataclass
 
-from .tipos import LeituraConfirmada
+from ..persistencia.banco import BancoDados
+from ..placas.frota import FrotaPlacas
+from .tipos import LeituraConfirmada, PontoPatrulha
 
 
 @dataclass
 class RegistroPlaca:
-    """Uma placa confirmada no historico, com a avaliacao do operador."""
+    """Uma placa confirmada no histórico, com a avaliação do operador."""
 
     id: int
     leitura: LeituraConfirmada
-    validacao: bool | None = None   # operador: True = o modelo acertou, False = errou, None = nao avaliou
+    validacao: bool | None = None      # operador: True = o modelo acertou, False = errou, None = não avaliou
+    placa_correta: str | None = None   # digitada pelo operador ao marcar que errou
+
+    @property
+    def placa_validada(self) -> str | None:
+        """A placa que a validação aponta como verdadeira (é ela que vai para a frota)."""
+        if self.validacao is True:
+            return self.leitura.placa
+        if self.validacao is False:
+            return self.placa_correta
+        return None
+
+
+def _juntar(textos) -> str:
+    return ",".join(textos)
+
+
+def _separar(texto: str) -> tuple[str, ...]:
+    return tuple(t for t in texto.split(",") if t)
+
+
+def _registro(linha) -> RegistroPlaca:
+    leitura = LeituraConfirmada(
+        placa=linha["placa"],
+        horario=linha["horario"],
+        votos=linha["votos"],
+        total_leituras=linha["total_leituras"],
+        posicao=PontoPatrulha(linha["base"], linha["topo"]) if linha["base"] is not None else None,
+        leituras=_separar(linha["leituras"]),
+        confianca=linha["confianca"],
+        imagem_jpeg=linha["imagem"],
+        texto_lido=linha["texto_lido"],
+        situacao=linha["situacao"],
+        candidatos=_separar(linha["candidatos"]),
+    )
+    validacao = None if linha["validacao"] is None else bool(linha["validacao"])
+    return RegistroPlaca(linha["id"], leitura, validacao, linha["placa_correta"])
 
 
 class RegistroLeituras:
     """Usado pela thread do controle (registra) e pela API (consulta, valida, altera o tempo): thread-safe."""
 
-    def __init__(self, tempo_ignorar_min: float, tamanho_historico: int = 100):
+    def __init__(self, tempo_ignorar_min: float, banco: BancoDados | None = None, frota: FrotaPlacas | None = None):
         self.tempo_ignorar_min = tempo_ignorar_min
-        self.tamanho_historico = tamanho_historico
-        self._historico: deque[RegistroPlaca] = deque(maxlen=tamanho_historico)
-        self._ultima_confirmacao: dict[str, float] = {}
-        self._proximo_id = 1
-        self._lock = threading.Lock()
+        self.banco = banco or BancoDados()   # sem banco: temporário em memória (testes)
+        self.frota = frota or FrotaPlacas(self.banco)
 
     def registrar(self, leitura: LeituraConfirmada) -> RegistroPlaca:
-        """Guarda no historico (os mais recentes primeiro, limitado a tamanho_historico)."""
-        with self._lock:
-            registro = RegistroPlaca(self._proximo_id, leitura)
-            self._proximo_id += 1
-            self._historico.appendleft(registro)
-            self._ultima_confirmacao[leitura.placa] = leitura.horario
-            return registro
+        posicao = leitura.posicao
+        with self.banco.transacao() as conexao:
+            cursor = conexao.execute(
+                "INSERT INTO leituras (horario, placa, texto_lido, situacao, candidatos, votos, total_leituras, "
+                "leituras, confianca, base, topo, imagem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (leitura.horario, leitura.placa, leitura.texto_lido or leitura.placa, leitura.situacao,
+                 _juntar(leitura.candidatos), leitura.votos, leitura.total_leituras, _juntar(leitura.leituras),
+                 leitura.confianca, posicao.base if posicao else None, posicao.topo if posicao else None,
+                 leitura.imagem_jpeg),
+            )
+            return RegistroPlaca(cursor.lastrowid, leitura)
 
     def deve_ignorar(self, placa: str, agora: float) -> bool:
         """
-        True se a placa foi confirmada ha menos de tempo_ignorar_min: evita ler para
-        sempre a mesma carreta estacionada. A patrulha segue para o proximo ponto.
+        True se a placa foi confirmada há menos de tempo_ignorar_min: evita ler para
+        sempre a mesma carreta estacionada. A patrulha segue para o próximo ponto.
         """
-        with self._lock:
-            ultima = self._ultima_confirmacao.get(placa)
-            return ultima is not None and agora - ultima < self.tempo_ignorar_min * 60
+        linha = self.banco.consultar("SELECT MAX(horario) AS ultima FROM leituras WHERE placa = ?", (placa,))[0]
+        return linha["ultima"] is not None and agora - linha["ultima"] < self.tempo_ignorar_min * 60
 
     def definir_tempo_ignorar(self, minutos: float) -> None:
-        """Alterado pelo operador (painel/API). Vale para as proximas verificacoes."""
+        """Alterado pelo operador (painel/API). Vale para as próximas verificações."""
         if minutos < 0:
-            raise ValueError("o tempo para ignorar uma placa nao pode ser negativo")
-        with self._lock:
-            self.tempo_ignorar_min = minutos
+            raise ValueError("o tempo para ignorar uma placa não pode ser negativo")
+        self.tempo_ignorar_min = minutos
 
     def historico(self, limite: int = 20) -> list[RegistroPlaca]:
-        with self._lock:
-            return list(self._historico)[:limite]
+        return [_registro(l) for l in self.banco.consultar("SELECT * FROM leituras ORDER BY id DESC LIMIT ?", (limite,))]
 
     def obter(self, id_registro: int) -> RegistroPlaca | None:
-        with self._lock:
-            return next((r for r in self._historico if r.id == id_registro), None)
+        linhas = self.banco.consultar("SELECT * FROM leituras WHERE id = ?", (id_registro,))
+        return _registro(linhas[0]) if linhas else None
 
-    def validar(self, id_registro: int, correta: bool | None) -> RegistroPlaca | None:
-        """Avaliacao do operador (None desfaz). Devolve None se o registro nao existe (ou saiu do historico)."""
-        with self._lock:
-            registro = next((r for r in self._historico if r.id == id_registro), None)
-            if registro is not None:
-                registro.validacao = correta
-            return registro
+    def validar(self, id_registro: int, correta: bool | None, placa_correta: str | None = None) -> RegistroPlaca | None:
+        """
+        Avaliação do operador (None desfaz). `placa_correta` só vale com correta=False. A frota
+        acompanha: primeiro desfaz o efeito da avaliação anterior desta leitura, depois aplica
+        a nova. Devolve None se o registro não existe.
+        """
+        with self.banco.transacao() as conexao:
+            linha = conexao.execute("SELECT * FROM leituras WHERE id = ?", (id_registro,)).fetchone()
+            if linha is None:
+                return None
+            anterior = _registro(linha)
+            novo = RegistroPlaca(anterior.id, anterior.leitura, correta, placa_correta if correta is False else None)
+            if anterior.placa_validada:
+                self.frota.desfazer_validacao(conexao, anterior.placa_validada)
+            if novo.placa_validada:
+                self.frota.confirmar_por_validacao(conexao, novo.placa_validada, id_registro)
+            conexao.execute(
+                "UPDATE leituras SET validacao = ?, placa_correta = ? WHERE id = ?",
+                (None if correta is None else int(correta), novo.placa_correta, id_registro),
+            )
+            return novo
 
     def resumo_validacao(self) -> tuple[int, int]:
-        """(validadas, acertos) em todo o historico: a taxa de acerto observada pelo operador."""
-        with self._lock:
-            avaliadas = [r.validacao for r in self._historico if r.validacao is not None]
-            return len(avaliadas), sum(avaliadas)
+        """(validadas, acertos) em todo o histórico: a taxa de acerto observada pelo operador."""
+        linha = self.banco.consultar(
+            "SELECT COUNT(validacao) AS validadas, COALESCE(SUM(validacao), 0) AS acertos FROM leituras")[0]
+        return linha["validadas"], linha["acertos"]

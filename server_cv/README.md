@@ -17,6 +17,8 @@ interface/esqueleto para as próximas etapas:
 | `ocr/` | **Funcional** | `LeitorPlaca` (ABC) + `modelos/fast_plate_ocr_global.py` (`LeitorPlacaFastPlateOCR`, modelo `cct-xs-v2-global` pré-treinado: 96,5% de placas inteiras certas e 8 ms por placa em 200 placas de teste do RodoSol) + `formato_placa.py` (correção letra↔número pela posição na placa brasileira) |
 | `reconhecimento.py` | **Funcional** | `ReconhecedorPlaca` — junta detector, limiar de confiança e OCR; devolve uma `LeituraPlaca` por quadro |
 | `pipeline.py` | **Funcional** | `PipelinePlacas` — o **único** loop de processamento (captura → detecção → OCR → desenho), numa thread própria. Publica `ultima_leitura` e `quadros_anotados()`; painel, API, controle do PTZ e envio ao CLP são só consumidores, nenhum roda outro detector |
+| `placas/` | **Funcional** | Frota de placas recorrentes. `frota.py` (`FrotaPlacas`: importação pelo painel e inclusão pela validação do operador), `similaridade.py` (trocas visualmente parecidas, das confusões reais do OCR em 4000 placas do RodoSol) e `resolucao.py` (`ResolvedorPlaca`: a leitura vira a placa da frota **só** quando há uma única placa a 1 caractere, a troca é parecida e o OCR leu o caractere com certeza abaixo de `FROTA_CONFIANCA_CARACTERE_MAX` (0,9); senão sugere ao operador). Etapa "Placa cadastrada?" do plano de automação |
+| `persistencia/` | **Funcional** | `BancoDados` — SQLite (biblioteca padrão) em `BANCO_DADOS_CAMINHO` (`server_cv/dados/harpilogix.db`, fora do Git): histórico, validações e frota sobrevivem a reinícios |
 | `visualizacao.py` | **Funcional** | Desenho sobre o vídeo (título, status, caixa, Zoom Digital, FPS), com textos via Pillow para ter acento |
 | `controle/` | **Funcional, integrado ao painel (fases 1 a 5)** | Controle autônomo do PTZ: `ControleAutonomo` (máquina de estados patrulha → centralizando → lendo → confirmada; a patrulha anda em **rondas** a cada `PATRULHA_INTERVALO_S` (2 min), parada observando entre elas: grade base × topo em serpentina, ida e volta (cada ponto visto duas vezes), a `PATRULHA_VELOCIDADE_GRAUS_S` e com a detecção ativa também no trajeto), `ControladorProporcional` ("olha e move", com zona morta e saturação; a centralização só traz a placa para a área útil, `CONTROLE_MARGEM_LEITURA` de cada borda, e uma placa além do limite de um eixo é lida onde está), `RotaPatrulha` (grade gerada ou lista manual), `VotacaoPlaca`, `RegistroLeituras` (ignora placa já lida por X minutos), `ArbitroModo` (manual/automático; D-pad pausa, volta após 2 min sem comandos). Parâmetros no `.env` (`CONTROLE_*`, `PATRULHA_*`, `VOTACAO_*`). Consome o `PipelinePlacas` |
 
@@ -47,7 +49,8 @@ painel_web/
 │   ├── deteccao.py    GET /deteccao, /deteccao/recorte.jpg, /video_feed
 │   ├── controle.py    GET /controle, POST /controle/modo e /controle/tempo-ignorar,
 │   │                  GET /leituras (histórico + resumo da validação), GET /leituras/<id>/imagem.jpg,
-│   │                  POST /leituras/<id>/validacao (operador: o modelo acertou?)
+│   │                  POST /leituras/<id>/validacao (operador: o modelo acertou? ✗ aceita a placa certa)
+│   │                  rotas/frota.py: GET/POST /frota (importação), DELETE /frota/<placa>
 │   └── paginas.py     GET / (painel) e /docs (Swagger UI)
 ├── static/
 │   ├── openapi.yaml   especificação da API (conferida pelos testes contra as rotas)

@@ -16,6 +16,9 @@ env/
 # Configuracao local (IP do Pi, etc.)
 .env
 
+# Banco SQLite local (historico de placas e frota)
+server_cv/dados/
+
 # Jupyter
 .ipynb_checkpoints/
 

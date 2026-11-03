@@ -66,6 +66,23 @@ class TestApiControle(unittest.TestCase):
         self.assertEqual(self.cliente.post("/leituras/99/validacao", json={"correta": True}).status_code, 404)
         self.assertEqual(self.cliente.post("/leituras/1/validacao", json={"correta": "sim"}).status_code, 400)
 
+    def test_validacao_com_placa_correta_e_frota(self):
+        self._registrar("FEI5551")
+        dados = self.cliente.post("/leituras/1/validacao", json={"correta": False, "placa_correta": "fbi-5551"}).get_json()
+        self.assertEqual((dados["validacao"], dados["placa_correta"]), (False, "FBI5551"))
+        for invalido in ({"correta": True, "placa_correta": "FBI5551"}, {"correta": False, "placa_correta": "XYZ"}):
+            with self.subTest(corpo=invalido):
+                self.assertEqual(self.cliente.post("/leituras/1/validacao", json=invalido).status_code, 400)
+
+        importacao = self.cliente.post("/frota", json={"texto": "SFF3J20\nLSN4I49, invalida"}).get_json()
+        self.assertEqual((importacao["adicionadas"], importacao["invalidas"], importacao["total"]),
+                         (["SFF3J20", "LSN4I49"], ["invalida"], 3))
+        frota = self.cliente.get("/frota").get_json()
+        self.assertEqual([p["placa"] for p in frota["placas"]], ["FBI5551", "LSN4I49", "SFF3J20"])
+        self.assertEqual(self.cliente.delete("/frota/SFF3J20").status_code, 200)
+        self.assertEqual(self.cliente.delete("/frota/SFF3J20").status_code, 404)
+        self.assertEqual(self.cliente.post("/frota", json={}).status_code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -13,6 +13,7 @@ from ..controle.parametros import limites_ptz, parametros_do_config
 from ..controle.patrulha import RotaPatrulha
 from ..descoberta_pi import resolver_host_do_pi
 from ..ocr.modelos.fast_plate_ocr_global import LeitorPlacaFastPlateOCR
+from ..persistencia.banco import BancoDados
 from ..pipeline import PipelinePlacas
 from ..ptz.cliente_ptz import ClientePTZ
 from ..reconhecimento import ReconhecedorPlaca
@@ -44,7 +45,8 @@ def montar_servicos() -> Servicos:
         parametros=parametros,
         rota=RotaPatrulha.dos_parametros(parametros),
         controlador=ControladorProporcional(parametros),
-        registro=RegistroLeituras(parametros.tempo_ignorar_placa_min),
+        # Histórico e frota sobrevivem a reinícios (SQLite em BANCO_DADOS_CAMINHO).
+        registro=RegistroLeituras(parametros.tempo_ignorar_placa_min, banco=BancoDados(config.BANCO_DADOS_CAMINHO)),
         arbitro=ArbitroModo(parametros.tempo_retorno_automatico_s),
     ).iniciar()   # comeca em MANUAL: nao move nada ate o operador ligar o automatico
 

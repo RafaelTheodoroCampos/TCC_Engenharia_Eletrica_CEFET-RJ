@@ -27,6 +27,7 @@ class LeituraPlaca:
     formato_valido: bool = False        # texto no padrao de placa brasileira
     recorte: object | None = None       # imagem (BGR) da placa recortada do quadro
     placas: tuple["LeituraPlaca", ...] = ()   # todas as placas do quadro, a melhor primeiro
+    confiancas: tuple[float, ...] | None = None   # certeza do OCR em cada caractere de `texto`
 
 
 class ReconhecedorPlaca:
@@ -52,7 +53,10 @@ class ReconhecedorPlaca:
         recorte = _recortar(frame, box)
         if recorte.size == 0:
             return LeituraPlaca(timestamp, placa_detectada=False, bbox=box)
-        texto = corrigir_formato(self.leitor.ler(recorte) or "") or None
+        ler_com_confianca = getattr(self.leitor, "ler_com_confianca", None)
+        bruto, confiancas = ler_com_confianca(recorte) if ler_com_confianca else (self.leitor.ler(recorte), None)
+        # A correção de formato só troca caracteres no lugar: a certeza de cada posição continua valendo.
+        texto = corrigir_formato(bruto or "") or None
         return LeituraPlaca(
             timestamp,
             placa_detectada=True,
@@ -60,6 +64,7 @@ class ReconhecedorPlaca:
             texto=texto,
             formato_valido=bool(texto) and e_placa_valida(texto),
             recorte=recorte,
+            confiancas=confiancas if texto and confiancas and len(confiancas) == len(texto) else None,
         )
 
 

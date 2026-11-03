@@ -1,5 +1,6 @@
 // Ponto de entrada do painel: liga os módulos aos elementos de templates/index.html.
 import { iniciarControle } from "./controle.js";
+import { iniciarFrota } from "./frota.js";
 import { iniciarHistorico } from "./historico.js";
 import { iniciarLog } from "./log.js";
 import { iniciarPTZ } from "./ptz.js";
@@ -15,7 +16,25 @@ iniciarControle({
   tempoIgnorar: $("#tempo-ignorar"),
 });
 
-iniciarHistorico({ corpo: $("#historico-linhas"), resumo: $("#resumo-validacao") });
+const frota = iniciarFrota({
+  total: $("#frota-total"),
+  texto: $("#frota-texto"),
+  arquivo: $("#frota-arquivo"),
+  botaoImportar: $("#frota-importar"),
+  resultado: $("#frota-resultado"),
+  corpo: $("#frota-linhas"),
+});
+
+// A validação no histórico pode incluir ou retirar placas da frota.
+iniciarHistorico({ corpo: $("#historico-linhas"), resumo: $("#resumo-validacao"), aoMudarFrota: frota.atualizar });
+
+// Abas do card inferior: últimas placas / frota cadastrada.
+for (const aba of document.querySelectorAll(".aba")) {
+  aba.addEventListener("click", () => {
+    for (const outra of document.querySelectorAll(".aba")) outra.classList.toggle("ativa", outra === aba);
+    for (const painel of document.querySelectorAll("[data-painel]")) painel.hidden = painel.dataset.painel !== aba.dataset.aba;
+  });
+}
 
 iniciarPTZ({
   passo: $("#passo"),

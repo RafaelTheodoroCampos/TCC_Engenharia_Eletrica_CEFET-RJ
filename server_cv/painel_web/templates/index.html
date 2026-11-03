@@ -65,7 +65,13 @@
   <div class="row g-3 mt-0">
     <div class="col-12">
       <div class="card">
-        <div class="card-header">Controle automático e últimas placas</div>
+        <div class="card-header cabecalho-abas">
+          <span>Controle automático</span>
+          <div class="abas" role="tablist">
+            <button type="button" class="aba ativa" role="tab" data-aba="historico">Últimas placas</button>
+            <button type="button" class="aba" role="tab" data-aba="frota">Frota cadastrada <span class="contador" id="frota-total">0</span></button>
+          </div>
+        </div>
         <div class="card-body painel-inferior">
 
           <div class="controle-automatico">
@@ -87,13 +93,34 @@
             </div>
           </div>
 
-          <div class="historico">
+          <div class="historico" data-painel="historico">
             <table class="tabela-historico">
               <thead>
                 <tr><th>Horário</th><th>Placa</th><th>Confiança</th><th>Zoom digital</th><th>O modelo acertou?</th></tr>
               </thead>
               <tbody id="historico-linhas">
                 <tr><td colspan="5" class="vazio">Nenhuma placa confirmada ainda.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="frota" data-painel="frota" hidden>
+            <div class="frota-importar">
+              <label for="frota-texto" class="rotulo-campo">Importar placas da frota: uma por linha, ou separadas por vírgula</label>
+              <textarea id="frota-texto" rows="4" placeholder="FBI5551&#10;SFF3J20&#10;LSN4I49"></textarea>
+              <div class="frota-acoes">
+                <label class="botao-secundario" for="frota-arquivo">Carregar arquivo CSV/TXT</label>
+                <input type="file" id="frota-arquivo" accept=".csv,.txt,text/csv,text/plain" hidden>
+                <button type="button" class="botao-principal" id="frota-importar">Importar</button>
+                <span class="frota-resultado" id="frota-resultado"></span>
+              </div>
+            </div>
+            <table class="tabela-historico tabela-frota">
+              <thead>
+                <tr><th>Placa</th><th>Origem</th><th>Validações</th><th>Incluída em</th><th></th></tr>
+              </thead>
+              <tbody id="frota-linhas">
+                <tr><td colspan="5" class="vazio">Nenhuma placa cadastrada ainda.</td></tr>
               </tbody>
             </table>
           </div>
