@@ -75,6 +75,24 @@ class TestAguardarQuadro(unittest.TestCase):
         self.assertEqual((quadro.largura, quadro.altura), (64, 48))
         self.assertIsNone(pipeline.aguardar_quadro(apos=10, timeout=0.3))   # o video parou no 4
 
+    def test_erro_em_um_quadro_nao_para_o_pipeline(self):
+        """Regressao: uma excecao no reconhecedor encerrava a thread e o sistema parava calado."""
+        class ReconhecedorQueFalhaUmaVez(ReconhecedorFalso):
+            chamadas = 0
+
+            def processar(self, frame):
+                self.chamadas += 1
+                if self.chamadas == 2:
+                    raise ValueError("recorte degenerado")
+                return super().processar(frame)
+
+        pipeline = PipelinePlacas(VideoFalso(quantidade=4), ReconhecedorQueFalhaUmaVez())
+        with self.assertLogs("server_cv.pipeline", level="ERROR"):
+            pipeline.iniciar()
+            quadro = pipeline.aguardar_quadro(apos=2, timeout=2)
+        self.assertEqual(quadro.numero, 3)   # 4 quadros, 1 com erro: os outros 3 seguiram
+        self.assertLess(pipeline.idade_ultimo_quadro(), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

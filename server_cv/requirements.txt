@@ -13,3 +13,4 @@ tqdm
 # fast-plate-ocr (OCR) entra separado, com --no-deps: a dependencia dele,
 # opencv-python-headless, sobrescreve o opencv-python e quebra a parte grafica.
 #   pip install --no-deps fast-plate-ocr==1.1.0
+asyncua==2.1.0  # servidor OPC UA para o Elipse E3 (server_cv/integracao/)

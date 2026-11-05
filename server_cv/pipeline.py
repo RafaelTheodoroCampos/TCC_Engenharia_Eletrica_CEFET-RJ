@@ -1,3 +1,4 @@
+import logging
 import threading
 import time
 from dataclasses import dataclass
@@ -6,6 +7,11 @@ import cv2
 
 from .reconhecimento import LeituraPlaca, ReconhecedorPlaca
 from .visualizacao import montar_frame_apresentavel
+
+logger = logging.getLogger(__name__)
+
+# Sem quadro novo nesse tempo, o video do painel reenvia o ultimo quadro (a conexao nao fica presa).
+ESPERA_MAXIMA_QUADRO_PAINEL_S = 2.0
 
 
 @dataclass(frozen=True)
@@ -33,6 +39,8 @@ class PipelinePlacas:
         self._ultimo_quadro: QuadroProcessado | None = None
         self._quadro_jpeg = None
         self._novo_quadro = threading.Condition()
+        self._instante_ultimo_quadro: float | None = None
+        self.erros_seguidos = 0
 
     def iniciar(self):
         threading.Thread(target=self._loop, daemon=True).start()
@@ -48,6 +56,13 @@ class PipelinePlacas:
         """Numero do ultimo quadro processado (0 antes do primeiro)."""
         with self._novo_quadro:
             return self._ultimo_quadro.numero if self._ultimo_quadro else 0
+
+    def idade_ultimo_quadro(self, agora: float | None = None) -> float | None:
+        """Segundos desde o ultimo quadro processado (None antes do primeiro): a saude do pipeline."""
+        with self._novo_quadro:
+            if self._instante_ultimo_quadro is None:
+                return None
+            return (agora if agora is not None else time.time()) - self._instante_ultimo_quadro
 
     def aguardar_quadro(self, apos: int, timeout: float) -> QuadroProcessado | None:
         """
@@ -65,9 +80,10 @@ class PipelinePlacas:
         """Gera cada novo quadro anotado (JPEG) assim que fica pronto."""
         while True:
             with self._novo_quadro:
-                self._novo_quadro.wait()
+                self._novo_quadro.wait(ESPERA_MAXIMA_QUADRO_PAINEL_S)
                 quadro = self._quadro_jpeg
-            yield quadro
+            if quadro is not None:
+                yield quadro
 
     def _loop(self):
         numero = 0
@@ -75,19 +91,33 @@ class PipelinePlacas:
         tempo_anterior = time.time()
 
         for frame in self.video_stream.frames():
-            # Antes de desenhar: o recorte da placa nao pode sair com o overlay por cima.
-            boxes, leitura = self.reconhecedor.processar(frame)
-
-            agora = time.time()
-            fps_instantaneo = 1 / max(agora - tempo_anterior, 1e-6)
-            tempo_anterior = agora
-            fps_suavizado = fps_instantaneo if fps_suavizado is None else fps_suavizado * 0.9 + fps_instantaneo * 0.1
-
-            ok, buffer = cv2.imencode(".jpg", montar_frame_apresentavel(frame, boxes, leitura, fps_suavizado))
+            try:
+                quadro_jpeg, leitura, fps_suavizado, tempo_anterior = self._processar(
+                    frame, fps_suavizado, tempo_anterior)
+            except Exception:
+                # Um quadro com defeito (recorte degenerado, falta de memoria...) nao pode parar o
+                # sistema: registra e segue. Sem quadros novos, a idade cresce e o heartbeat para.
+                self.erros_seguidos += 1
+                logger.exception("Falha ao processar o quadro (%d seguidas)", self.erros_seguidos)
+                continue
+            self.erros_seguidos = 0
             numero += 1
             altura, largura = frame.shape[:2]
             with self._novo_quadro:
                 self._ultimo_quadro = QuadroProcessado(numero, leitura, largura, altura)
-                if ok:
-                    self._quadro_jpeg = buffer.tobytes()
+                self._instante_ultimo_quadro = time.time()
+                if quadro_jpeg is not None:
+                    self._quadro_jpeg = quadro_jpeg
                 self._novo_quadro.notify_all()
+
+    def _processar(self, frame, fps_suavizado, tempo_anterior):
+        # Antes de desenhar: o recorte da placa nao pode sair com o overlay por cima.
+        boxes, leitura = self.reconhecedor.processar(frame)
+
+        agora = time.time()
+        fps_instantaneo = 1 / max(agora - tempo_anterior, 1e-6)
+        tempo_anterior = agora
+        fps_suavizado = fps_instantaneo if fps_suavizado is None else fps_suavizado * 0.9 + fps_instantaneo * 0.1
+
+        ok, buffer = cv2.imencode(".jpg", montar_frame_apresentavel(frame, boxes, leitura, fps_suavizado))
+        return (buffer.tobytes() if ok else None), leitura, fps_suavizado, tempo_anterior

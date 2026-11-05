@@ -74,3 +74,15 @@ BANCO_DADOS_CAMINHO = os.getenv("BANCO_DADOS_CAMINHO", str(Path(__file__).resolv
 # Correção automática pela frota: um caractere conta como lido com dúvida abaixo desta certeza do
 # OCR. Valor calibrado nas placas de teste do RodoSol (avaliacao/calibrar_confianca_caractere.py).
 FROTA_CONFIANCA_CARACTERE_MAX = float(os.getenv("FROTA_CONFIANCA_CARACTERE_MAX", "0.9"))
+
+# --- Integração com o supervisório (Elipse E3) via servidor OPC UA (server_cv/integracao/) ---
+# Desligado por padrão: sem certificado e senha configurados, o servidor não deve subir.
+OPCUA_HABILITADO = os.getenv("OPCUA_HABILITADO", "false").lower() == "true"
+OPCUA_ENDPOINT = os.getenv("OPCUA_ENDPOINT", "opc.tcp://0.0.0.0:4840/harpilogix")
+OPCUA_USUARIO = os.getenv("OPCUA_USUARIO", "")
+OPCUA_SENHA = os.getenv("OPCUA_SENHA", "")
+_PASTA_PKI = Path(__file__).resolve().parent / "dados" / "pki"   # fora do Git, como o banco
+OPCUA_CERTIFICADO = os.getenv("OPCUA_CERTIFICADO", str(_PASTA_PKI / "harpilogix_cert.der"))
+OPCUA_CHAVE = os.getenv("OPCUA_CHAVE", str(_PASTA_PKI / "harpilogix_chave.pem"))
+# Sem quadro novo por mais que isso: VideoOk = false, Estado = ERRO e o heartbeat para.
+OPCUA_IDADE_MAXIMA_QUADRO_S = float(os.getenv("OPCUA_IDADE_MAXIMA_QUADRO_S", "5"))

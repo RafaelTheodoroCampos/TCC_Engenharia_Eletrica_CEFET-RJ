@@ -3,11 +3,14 @@ Histórico de placas confirmadas (SQLite), validação do operador e a janela em
 já lida é ignorada. A validação alimenta a frota de placas recorrentes (placas/frota.py):
 ✓ confirma a placa registrada; ✗ com a placa correta digitada confirma a placa digitada.
 """
+import logging
 from dataclasses import dataclass
 
 from ..persistencia.banco import BancoDados
 from ..placas.frota import FrotaPlacas
 from .tipos import LeituraConfirmada, PontoPatrulha
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -62,6 +65,15 @@ class RegistroLeituras:
         self.tempo_ignorar_min = tempo_ignorar_min
         self.banco = banco or BancoDados()   # sem banco: temporário em memória (testes)
         self.frota = frota or FrotaPlacas(self.banco)
+        # Avisados depois de cada placa registrada ou validação gravada (ex.: servidor OPC UA).
+        self.ouvintes: list = []
+
+    def _avisar_ouvintes(self) -> None:
+        for ouvinte in self.ouvintes:
+            try:
+                ouvinte()
+            except Exception:   # uma saída com defeito não pode impedir o registro da placa
+                logger.exception("Falha ao avisar a alteração do histórico")
 
     def registrar(self, leitura: LeituraConfirmada) -> RegistroPlaca:
         posicao = leitura.posicao
@@ -74,7 +86,9 @@ class RegistroLeituras:
                  leitura.confianca, posicao.base if posicao else None, posicao.topo if posicao else None,
                  leitura.imagem_jpeg),
             )
-            return RegistroPlaca(cursor.lastrowid, leitura)
+            registro = RegistroPlaca(cursor.lastrowid, leitura)
+        self._avisar_ouvintes()
+        return registro
 
     def deve_ignorar(self, placa: str, agora: float) -> bool:
         """
@@ -117,7 +131,8 @@ class RegistroLeituras:
                 "UPDATE leituras SET validacao = ?, placa_correta = ? WHERE id = ?",
                 (None if correta is None else int(correta), novo.placa_correta, id_registro),
             )
-            return novo
+        self._avisar_ouvintes()
+        return novo
 
     def resumo_validacao(self) -> tuple[int, int]:
         """(validadas, acertos) em todo o histórico: a taxa de acerto observada pelo operador."""
