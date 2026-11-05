@@ -53,6 +53,7 @@ def _registro(linha) -> RegistroPlaca:
         texto_lido=linha["texto_lido"],
         situacao=linha["situacao"],
         candidatos=_separar(linha["candidatos"]),
+        certeza_ocr=linha["certeza_ocr"],
     )
     validacao = None if linha["validacao"] is None else bool(linha["validacao"])
     return RegistroPlaca(linha["id"], leitura, validacao, linha["placa_correta"])
@@ -80,10 +81,10 @@ class RegistroLeituras:
         with self.banco.transacao() as conexao:
             cursor = conexao.execute(
                 "INSERT INTO leituras (horario, placa, texto_lido, situacao, candidatos, votos, total_leituras, "
-                "leituras, confianca, base, topo, imagem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "leituras, confianca, certeza_ocr, base, topo, imagem) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (leitura.horario, leitura.placa, leitura.texto_lido or leitura.placa, leitura.situacao,
                  _juntar(leitura.candidatos), leitura.votos, leitura.total_leituras, _juntar(leitura.leituras),
-                 leitura.confianca, posicao.base if posicao else None, posicao.topo if posicao else None,
+                 leitura.confianca, leitura.certeza_ocr, posicao.base if posicao else None, posicao.topo if posicao else None,
                  leitura.imagem_jpeg),
             )
             registro = RegistroPlaca(cursor.lastrowid, leitura)

@@ -57,3 +57,6 @@ class LeituraConfirmada:
     texto_lido: str | None = None
     situacao: str = "nova"           # da_frota | corrigida | a_revisar | nova
     candidatos: tuple[str, ...] = ()   # placas da frota proximas (sugestoes ao operador)
+    # Certeza do OCR no caractere mais fraco da placa votada (0 a 1): basta um caractere errado
+    # para a placa estar errada. None se o OCR nao informou a certeza.
+    certeza_ocr: float | None = None

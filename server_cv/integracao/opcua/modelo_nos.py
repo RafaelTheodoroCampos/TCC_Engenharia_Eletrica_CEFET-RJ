@@ -48,7 +48,8 @@ def _nos_leitura(posicao: int) -> tuple[DefinicaoNo, ...]:
                     "Id da leitura no histórico do HarpiLogix (0 = posição vazia). Chave para atualizar o registro no E3.", 0),
         DefinicaoNo(f"{pasta}.Placa", "String", "Placa registrada; a placa certa, se o operador corrigiu.", ""),
         DefinicaoNo(f"{pasta}.DataHora", "DateTime", "Instante da confirmação da placa (UTC).", DATA_VAZIA),
-        DefinicaoNo(f"{pasta}.Confianca", "Float", "Confiança da leitura (0 a 1).", 0.0),
+        DefinicaoNo(f"{pasta}.Confianca", "Float",
+                    "Certeza do OCR no caractere mais fraco (0 a 1); 1 depois que o operador validou a placa.", 0.0),
     )
 
 
@@ -80,9 +81,20 @@ def valores_leituras(registros) -> dict[str, object]:
             f"{pasta}.Placa": registro.placa_correta if registro.validacao is False and registro.placa_correta
             else leitura.placa,
             f"{pasta}.DataHora": datetime.fromtimestamp(leitura.horario, timezone.utc),
-            f"{pasta}.Confianca": float(leitura.confianca or 0.0),
+            f"{pasta}.Confianca": confianca_publicada(registro),
         })
     return valores
+
+
+def confianca_publicada(registro) -> float:
+    """
+    O que o E3 usa para pedir validação ao operador: a certeza do OCR no caractere mais fraco.
+    Placa validada pelo operador (✓, ou ✗ com a placa certa digitada) vale 1: o alerta se
+    resolve com a validação. Sem certeza registrada (leituras antigas), 0: pede validação.
+    """
+    if registro.validacao is True or (registro.validacao is False and registro.placa_correta):
+        return 1.0
+    return float(registro.leitura.certeza_ocr or 0.0)
 
 
 def valores_sistema(heartbeat: int, video_ok: bool, automatico: bool) -> dict[str, object]:

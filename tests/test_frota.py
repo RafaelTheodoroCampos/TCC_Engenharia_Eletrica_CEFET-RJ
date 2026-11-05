@@ -3,12 +3,13 @@ Frota de placas recorrentes: resolução da leitura (corrige só com as três co
 persistência no SQLite e a validação do operador alimentando a frota.
 """
 import tempfile
+import sqlite3
 import unittest
 from pathlib import Path
 
 from server_cv.controle.leituras import RegistroLeituras
 from server_cv.controle.tipos import LeituraConfirmada, PontoPatrulha
-from server_cv.persistencia.banco import BancoDados
+from server_cv.persistencia.banco import ESQUEMA, BancoDados
 from server_cv.placas.resolucao import ResolvedorPlaca, SituacaoPlaca
 
 CERTA = 0.99
@@ -117,6 +118,22 @@ class TestPersistencia(unittest.TestCase):
             self.assertEqual(reaberto.frota.placas(), {"FBI5551", "SFF3J20"})
             self.assertTrue(reaberto.deve_ignorar("FBI5551", 1_000_000.0 + 60))
             reaberto.banco._conexao.close()
+
+
+class TestMigracaoBanco(unittest.TestCase):
+
+    def test_banco_antigo_ganha_certeza_ocr_e_continua_gravando(self):
+        """Regressão: o banco da bancada foi criado sem a coluna certeza_ocr."""
+        with tempfile.TemporaryDirectory() as pasta:
+            caminho = Path(pasta) / "antigo.db"
+            antigo = sqlite3.connect(caminho)
+            antigo.executescript(ESQUEMA.replace("    certeza_ocr     REAL,", ""))
+            antigo.close()
+
+            registro = RegistroLeituras(5, banco=BancoDados(caminho))
+            registro.registrar(LeituraConfirmada("SFF3J20", 1.0, 5, 5, PontoPatrulha(90, 90), certeza_ocr=0.42))
+            self.assertEqual(registro.historico()[0].leitura.certeza_ocr, 0.42)
+            registro.banco._conexao.close()
 
 
 if __name__ == "__main__":

@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS leituras (
     total_leituras  INTEGER,
     leituras        TEXT    NOT NULL DEFAULT '',  -- leituras que entraram na votação, por vírgula
     confianca       REAL,                         -- confiança média do detector
+    certeza_ocr     REAL,                         -- certeza do OCR no caractere mais fraco
     base            REAL,
     topo            REAL,
     imagem          BLOB,                         -- zoom digital da placa (JPEG)
@@ -39,6 +40,9 @@ CREATE TABLE IF NOT EXISTS frota (
 );
 """
 
+# (nome, tipo) das colunas de `leituras` acrescentadas depois da primeira versão do banco.
+COLUNAS_NOVAS = (("certeza_ocr", "REAL"),)
+
 
 class BancoDados:
 
@@ -51,6 +55,15 @@ class BancoDados:
         self._lock = threading.RLock()
         with self._lock:
             self._conexao.executescript(ESQUEMA)
+            self._migrar()
+
+    def _migrar(self) -> None:
+        """Colunas criadas depois da primeira versão: bancos antigos as ganham ao abrir."""
+        colunas = {linha["name"] for linha in self._conexao.execute("PRAGMA table_info(leituras)")}
+        for nome, tipo in COLUNAS_NOVAS:
+            if nome not in colunas:
+                self._conexao.execute(f"ALTER TABLE leituras ADD COLUMN {nome} {tipo}")
+        self._conexao.commit()
 
     @contextmanager
     def transacao(self):

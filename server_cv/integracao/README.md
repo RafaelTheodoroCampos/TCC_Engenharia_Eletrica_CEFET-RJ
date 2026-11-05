@@ -24,7 +24,7 @@ Endereço: `ns=<índice de urn:harpilogix>;s=<caminho>`, por exemplo `s=Leituras
 | `Leituras.LeituraN.Id` (N = 1 a 6) | UInt32 | id da leitura no histórico; 0 = posição vazia |
 | `Leituras.LeituraN.Placa` | String | placa registrada; a placa certa, se o operador corrigiu |
 | `Leituras.LeituraN.DataHora` | DateTime | confirmação da placa (UTC) |
-| `Leituras.LeituraN.Confianca` | Float | confiança da leitura (0 a 1) |
+| `Leituras.LeituraN.Confianca` | Float | certeza do OCR no caractere mais fraco (0 a 1); **1 depois que o operador validou** |
 
 `Leitura1` é a mais recente. A janela é republicada em até 1 s depois de uma placa nova ou de
 uma validação do operador.
@@ -37,6 +37,14 @@ O **Id é a chave**:
 
 Assim, o E3 pode reler as 6 posições a qualquer momento sem duplicar registros, e uma correção
 chega enquanto a leitura estiver entre as 6 últimas.
+
+## Alerta de validação no E3
+
+`Confianca` é a certeza do OCR no caractere mais fraco da placa (basta um caractere errado para
+a placa estar errada). Sugestão: o E3 pede validação ao operador abaixo de um limiar (ex.: 0,90,
+o mesmo limiar de dúvida usado na correção pela frota). Quando o operador valida no painel
+(✓, ou ✗ com a placa certa), a confiança publicada vira 1 e o alerta se resolve. Leituras
+gravadas antes da coluna `certeza_ocr` saem com 0 (pedem validação).
 
 ## Saúde
 

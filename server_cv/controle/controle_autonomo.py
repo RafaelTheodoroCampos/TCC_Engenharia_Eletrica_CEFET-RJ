@@ -336,6 +336,7 @@ class ControleAutonomo:
             texto_lido=resolucao.texto_lido,
             situacao=resolucao.situacao.value,
             candidatos=resolucao.candidatos,
+            certeza_ocr=min(votacao.confiancas) if votacao.confiancas else None,
         )
         self.registro.registrar(self.ultima_confirmada)
         logger.info("Placa confirmada: %s (lida %s, %s, %d/%d)", placa, resolucao.texto_lido,

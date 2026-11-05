@@ -23,8 +23,9 @@ USUARIO, SENHA = "e3", "senha-de-teste"
 URI_CLIENTE = "urn:teste:e3"
 
 
-def leitura(placa, horario, confianca=0.8):
-    return LeituraConfirmada(placa, horario, 5, 5, PontoPatrulha(90, 90), (placa,) * 5, confianca=confianca)
+def leitura(placa, horario, certeza_ocr=0.8):
+    return LeituraConfirmada(placa, horario, 5, 5, PontoPatrulha(90, 90), (placa,) * 5, confianca=0.9,
+                             certeza_ocr=certeza_ocr)
 
 
 def porta_livre() -> int:
@@ -47,6 +48,9 @@ class TestJanelaDeLeituras(unittest.TestCase):
         self.assertEqual(valores["Leituras.Leitura1.Placa"], "FBI5551")
         self.assertEqual(valores["Leituras.Leitura2.Placa"], "AAA6A00")
         self.assertEqual(valores["Leituras.Leitura2.DataHora"].timestamp(), 1_006)
+        # Confiança = certeza do OCR; 1 depois que o operador validou (o alerta no E3 se resolve).
+        self.assertEqual(valores["Leituras.Leitura2.Confianca"], 0.8)
+        self.assertEqual(valores["Leituras.Leitura1.Confianca"], 1.0)
 
         poucas = valores_leituras(RegistroLeituras(5).historico(6))
         self.assertEqual((poucas["Leituras.Leitura6.Id"], poucas["Leituras.Leitura6.Placa"]), (0, ""))
@@ -75,7 +79,7 @@ class TestServidorOPCUA(unittest.TestCase):
             [ExtendedKeyUsageOID.CLIENT_AUTH], {"commonName": "teste-e3"}))
 
         cls.registro = RegistroLeituras(5)
-        cls.registro.registrar(leitura("FEI5551", 1_000, confianca=0.66))
+        cls.registro.registrar(leitura("FEI5551", 1_000, certeza_ocr=0.66))
         cls.video_ok = True
         cls.url = f"opc.tcp://127.0.0.1:{porta_livre()}/harpilogix"
         cls.publicador = PublicadorOPCUA(
