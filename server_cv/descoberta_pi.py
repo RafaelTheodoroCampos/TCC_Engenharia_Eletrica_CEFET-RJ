@@ -39,9 +39,25 @@ def escanear_rede(porta):
     return None
 
 
+def _ipv4_do_nome(host):
+    """IP de um nome (ex.: Rafael.local, via mDNS); o proprio host se ja for IP; None se nao resolver."""
+    try:
+        return socket.getaddrinfo(host, None, socket.AF_INET)[0][4][0]
+    except (socket.gaierror, IndexError):
+        return None
+
+
 def resolver_host_do_pi(host_configurado, porta):
-    if _responde_como_pi(host_configurado, porta):
-        return host_configurado
+    """
+    Devolve sempre um IP. PI_HOST pode ser o nome do Pi (Rafael.local), que vale em qualquer
+    rede: ele e resolvido UMA vez aqui. No Windows, cada requisicao pelo nome .local custa ~2 s
+    (outras resolucoes sao tentadas antes do mDNS), contra ~0,03 s pelo IP.
+    """
+    ip = _ipv4_do_nome(host_configurado)
+    if ip and _responde_como_pi(ip, porta):
+        if ip != host_configurado:
+            print(f"Pi {host_configurado} encontrado em {ip}")
+        return ip
 
     print(f"Pi nao respondeu em {host_configurado}:{porta}, escaneando a rede local...")
     host_encontrado = escanear_rede(porta)
